@@ -1,0 +1,1575 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Bancada A3 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap">
+<style>
+/* Layout: bancada 3D em cima (celular) ou à esquerda (tela larga); painel de controle rolável ao lado. */
+:root {
+  --bg: #0e1416;          /* bancada escura, neutro puxado para o azul-petróleo */
+  --painel: #151d20;
+  --painel-2: #1b2529;
+  --linha: #2a373c;
+  --fg: #e7edef;
+  --mudo: #8b9ba1;
+  --acento: #f2b705;      /* amarelo de sinalização elétrica */
+  --ok: #3ccf6e;
+  --alerta: #f2b705;
+  --critico: #ff4f3f;
+  --info: #5aa9ff;
+  --f-ui: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-dado: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --f-lcd: "VT323", "IBM Plex Mono", monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); font-size: 15px; overflow: hidden; }
+.app { height: 100%; display: flex; flex-direction: column; }
+.topo {
+  display: flex; align-items: center; gap: 12px;
+  padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--linha); background: var(--painel);
+}
+.marca { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; white-space: nowrap; }
+.marca b { color: var(--acento); }
+.temas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+.temas::-webkit-scrollbar { display: none; }
+.tema-btn {
+  flex: none; border: 1px solid var(--linha); background: var(--painel-2); color: var(--fg);
+  font: 600 13px var(--f-ui); padding: 7px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.tema-btn span { color: var(--mudo); font-weight: 500; margin-left: 4px; }
+.tema-btn[aria-pressed="true"] { background: var(--acento); color: #1a1400; border-color: var(--acento); }
+.tema-btn[aria-pressed="true"] span { color: #3d3000; }
+.tema-btn:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+.corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.palco { position: relative; flex: 0 0 56%; min-height: 0; background: radial-gradient(120% 90% at 50% 10%, #1a2629 0%, var(--bg) 70%); }
+.palco canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.sobre { position: absolute; display: flex; gap: 6px; align-items: center; }
+.sobre.sup-esq { top: 10px; left: max(10px, env(safe-area-inset-left, 0px)); flex-direction: column; align-items: flex-start; }
+.sobre.sup-dir { top: 10px; right: max(10px, env(safe-area-inset-right, 0px)); }
+.pilula { font: 600 12px var(--f-dado); padding: 4px 9px; border-radius: 999px; background: rgba(14,20,22,.82); border: 1px solid var(--linha); letter-spacing: .04em; }
+.pilula[data-nivel="ok"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.pilula[data-nivel="alerta"] { color: var(--alerta); border-color: color-mix(in srgb, var(--alerta) 45%, transparent); }
+.pilula[data-nivel="critico"] { color: #fff; background: var(--critico); border-color: var(--critico); }
+.pilula.tempo { color: var(--mudo); font-weight: 400; }
+.icone-btn { width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--linha); background: rgba(14,20,22,.82); color: var(--fg); font: 600 13px var(--f-ui); cursor: pointer; }
+.icone-btn[aria-pressed="true"] { color: var(--acento); border-color: var(--acento); }
+.texto-btn { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--acento); background: rgba(14,20,22,.82); color: var(--acento); font: 600 13px var(--f-ui); cursor: pointer; white-space: nowrap; }
+.texto-btn[aria-pressed="true"] { background: var(--acento); color: #1a1400; }
+.pinos { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; font: 12.5px/1.6 var(--f-dado); background: #0b1012; border: 1px solid var(--linha); border-radius: 6px; padding: 8px 10px; }
+.pinos b { font-weight: 600; } .pinos .nome { color: #c3ced2; font-family: var(--f-ui); font-size: 13px; min-width: 0; overflow-wrap: anywhere; } .pinos .val { text-align: right; font-variant-numeric: tabular-nums; }
+.pinos .on { color: var(--acento); } .pinos .off { color: var(--mudo); }
+.dica { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 12px; color: var(--mudo); background: rgba(14,20,22,.75); padding: 4px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none; transition: opacity .6s; }
+
+.painel { flex: 1; min-height: 0; overflow-y: auto; background: var(--painel); border-top: 1px solid var(--linha);
+  padding-block: 14px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px; }
+.cab h1 { margin: 0; font-size: 21px; line-height: 1.15; text-wrap: balance; }
+.cab h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--mudo); margin-top: 3px; }
+.cab p { margin: 8px 0 0; color: #c3ced2; line-height: 1.45; max-width: 62ch; }
+.sec h2 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--mudo); font-weight: 600; }
+.controles { display: grid; gap: 12px; }
+.ctl label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.ctl output { font: 600 14px var(--f-dado); color: var(--acento); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctl small { color: var(--mudo); font-size: 12px; }
+input[type="range"] { width: 100%; height: 30px; accent-color: var(--acento); margin: 0; }
+.rapidos { display: flex; flex-wrap: wrap; gap: 6px; }
+.rapido { border: 1px solid var(--linha); background: var(--painel-2); color: var(--fg); font: 500 13px var(--f-ui); padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.rapido:active { background: var(--linha); }
+.leituras { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.leitura { background: var(--painel-2); border: 1px solid var(--linha); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+.leitura dt { font-size: 11.5px; color: var(--mudo); letter-spacing: .04em; }
+.leitura dd { margin: 2px 0 0; font: 600 15px var(--f-dado); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.roteiro { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.roteiro label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 9px; background: var(--painel-2); border: 1px solid var(--linha); border-radius: 6px; cursor: pointer; line-height: 1.35; }
+.roteiro input { margin-top: 3px; accent-color: var(--ok); width: 17px; height: 17px; flex: none; }
+.roteiro input:checked + span { color: var(--mudo); text-decoration: line-through; }
+.registro { font: 12.5px/1.5 var(--f-dado); background: #0b1012; border: 1px solid var(--linha); border-radius: 6px; padding: 8px 10px; max-height: 190px; overflow-y: auto; }
+.registro div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.registro .t { color: var(--mudo); }
+.registro .ok { color: var(--ok); } .registro .alerta { color: var(--alerta); } .registro .critico { color: var(--critico); } .registro .info { color: #a9c7d6; }
+.aviso { font-size: 12px; color: var(--mudo); line-height: 1.45; border-top: 1px solid var(--linha); padding-top: 10px; }
+.passo { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); bottom: 42px; max-width: 560px; margin: 0 auto; background: rgba(26,20,0,.92); border: 1px solid var(--acento); color: #fff3c4; border-radius: 8px; padding: 8px 12px; font-size: 13.5px; line-height: 1.4; display: grid; gap: 2px; }
+.passo b { color: var(--acento); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.lg-abas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.lg-abas button[aria-pressed="true"] { background: var(--acento); color: #1a1400; border-color: var(--acento); }
+.lg-caixa { background: #0b1012; border: 1px solid var(--linha); border-radius: 6px; padding: 8px; }
+.lg-caixa svg { display: block; width: 100%; height: auto; }
+.lg-expr { font: 600 13px var(--f-dado); color: #dfe7ea; margin: 6px 2px 2px; overflow-wrap: anywhere; }
+.lg-expr span { color: var(--mudo); font: 400 12px var(--f-ui); }
+.lg-tab { width: 100%; border-collapse: collapse; font: 12.5px var(--f-dado); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.lg-tab th, .lg-tab td { border: 1px solid var(--linha); padding: 2px 4px; text-align: center; }
+.lg-tab th { color: var(--mudo); font-weight: 600; }
+.lg-tab th.s, .lg-tab td.s { background: rgba(242,183,5,.06); }
+.lg-tab tr.agora td { background: var(--acento); color: #1a1400; font-weight: 700; }
+.lg-tab td.x { color: var(--mudo); }
+.lg-rolar { max-height: 230px; overflow-y: auto; }
+.lg-dica { font-size: 12px; color: var(--mudo); line-height: 1.4; margin: 6px 2px 0; }
+.lg-sub { font: 600 12px var(--f-ui); color: var(--mudo); letter-spacing: .08em; text-transform: uppercase; margin: 12px 0 6px; }
+.erro3d { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--mudo); }
+
+@media (min-width: 900px) {
+  .corpo { flex-direction: row; }
+  .palco { flex: 1 1 auto; }
+  .painel { flex: 0 0 380px; border-top: 0; border-left: 1px solid var(--linha); }
+}
+@media (prefers-reduced-motion: reduce) { .dica { transition: none; } }
+</style>
+
+<div class="app">
+  <header class="topo">
+    <div class="marca">Bancada <b>A3</b></div>
+    <nav class="temas" id="temas" aria-label="Escolher protótipo"></nav>
+  </header>
+  <div class="corpo">
+    <div class="palco" id="palco">
+      <canvas id="cena" aria-label="Protótipo em 3D. Arraste para girar, use dois dedos para zoom e toque nos botões do painel."></canvas>
+      <div class="sobre sup-esq">
+        <span class="pilula" id="estado" data-nivel="ok">PRONTO</span>
+        <span class="pilula tempo" id="relogio">t = 0,0 s</span>
+      </div>
+      <div class="sobre sup-dir">
+        <button class="texto-btn" id="btn-abrir" aria-pressed="false">Abrir caixa</button>
+        <button class="texto-btn" id="btn-logica" title="Ver as portas lógicas ao vivo">Lógica</button>
+        <button class="icone-btn" id="btn-som" aria-pressed="false" title="Som do buzzer">🔈</button>
+        <button class="icone-btn" id="btn-camera" title="Recentralizar a câmera">⟲</button>
+      </div>
+      <div class="passo" id="passo" hidden role="status"><b>Próximo passo</b><span id="passo-txt"></span></div>
+      <div class="dica" id="dica">Arraste para girar · pinça para zoom · toque nos botões da caixa</div>
+    </div>
+    <aside class="painel" id="painel">
+      <div class="cab">
+        <h1 id="titulo">—<small id="subtitulo"></small></h1>
+        <p id="descricao"></p>
+      </div>
+      <section class="sec">
+        <h2>Bancada</h2>
+        <div class="controles" id="controles"></div>
+      </section>
+      <section class="sec">
+        <h2>Atalhos de ensaio</h2>
+        <div class="rapidos" id="rapidos"></div>
+      </section>
+      <section class="sec">
+        <h2>Leituras</h2>
+        <dl class="leituras" id="leituras"></dl>
+      </section>
+      <section class="sec">
+        <h2>Pinos do Arduino ao vivo</h2>
+        <div class="pinos" id="pinos" aria-live="off"></div>
+      </section>
+      <section class="sec" id="sec-logica">
+        <h2>Lógica digital ao vivo</h2>
+        <div class="lg-abas" id="lg-abas" role="group" aria-label="Funções lógicas do tema"></div>
+        <div class="lg-caixa" id="lg-portas"></div>
+        <div id="lg-expr"></div>
+        <div class="lg-rolar"><table class="lg-tab" id="lg-tab"></table></div>
+        <p class="lg-dica">Amarelo = nível lógico 1, cinza = 0. X = <i>don't care</i> (combinação impossível). A linha destacada é a combinação de entradas de agora. Mexa nos botões e controles e veja as portas mudarem. É a mesma lógica de <code>include/logica.h</code>, conferida pelo compilador.</p>
+        <div class="lg-sub">Máquina de estados</div>
+        <div class="lg-caixa" id="lg-estados"></div>
+      </section>
+      <section class="sec">
+        <h2>Roteiro de ensaio</h2>
+        <ul class="roteiro" id="roteiro"></ul>
+      </section>
+      <section class="sec">
+        <h2>Registro (como o monitor serial)</h2>
+        <div class="registro" id="registro" aria-live="polite"></div>
+      </section>
+      <p class="aviso">Simulação didática da lógica dos firmwares do repositório (mesmos limites e temporizações do <code>config.h</code>). Os protótipos reais operam só em extrabaixa tensão, com fonte isolada, e não substituem dispositivos certificados.</p>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+// ============================================================================
+// Utilidades
+// ============================================================================
+const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : "—").replace(".", ",");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const $ = (id) => document.getElementById(id);
+const COR = { verde: "#39d353", amarelo: "#ffc400", vermelho: "#ff3b30", azul: "#2f7cf6", branco: "#f4f4f4", ciano: "#2fc6f6" };
+
+// ============================================================================
+// Definição dos 6 temas (posições do painel iguais aos modelos OpenSCAD, em mm)
+// ============================================================================
+/*LOGICA-INICIO*/const LOGICA = {"A": {"funcoes": [{"id": "mag", "titulo": "Disparo magnético e seleção de curva", "entradas": [["CC", "chave na curva C"], ["M4", "I ≥ 4·In (2,0 A)"], ["M8", "I ≥ 8·In (4,0 A)"]], "dc": [1, 5], "saidas": [["MAG", "dispara o magnético (curto)", ["or", "M8", ["and", ["not", "CC"], "M4"]], "M8 + CC‾·M4"]]}, {"id": "dec", "titulo": "Decodificador do estado (relé e LEDs)", "entradas": [["Q1", "bit 1 do estado"], ["Q0", "bit 0 do estado"]], "dc": [], "saidas": [["RELE", "relé fechado / LED verde", ["nor", "Q1", "Q0"], "(Q1 + Q0)‾"], ["LT", "LED amarelo: disparo térmico", ["and", ["not", "Q1"], "Q0"], "Q1‾·Q0"], ["LM", "LED vermelho: disparo magnético", ["and", "Q1", ["not", "Q0"]], "Q1·Q0‾"]]}, {"id": "rearme", "titulo": "Rearme liberado", "entradas": [["R", "REARME pressionado"], ["D", "disjuntor disparado"], ["Q", "elemento térmico quente (> 30 %)"]], "dc": [], "saidas": [["REARMA", "volta para FECHADO", ["and", "R", "D", ["not", "Q"]], "R·D·Q‾"]]}], "estados": {"nos": [["FECHADO", "00", [0, 0]], ["TERMICO", "01", [2.4, 1.1]], ["MAGNETICO", "10", [2.4, -1.1]], ["DESLIGADO", "11", [-2.4, 0]]], "arcos": [["FECHADO", "TERMICO", "θ ≥ 100 %", 0.25], ["FECHADO", "MAGNETICO", "MAG", -0.25], ["TERMICO", "FECHADO", "REARMA", 0.25], ["MAGNETICO", "FECHADO", "REARMA", -0.25], ["FECHADO", "DESLIGADO", "alavanca ↓", 0.3], ["DESLIGADO", "FECHADO", "alavanca ↑ · Q‾", 0.3]]}}, "B": {"funcoes": [{"id": "conflito", "titulo": "Conflito entre os dois sentidos", "entradas": [["H", "LIGA H pressionado"], ["A", "LIGA A pressionado"]], "dc": [], "saidas": [["CONF", "conflito: comando rejeitado", ["and", "H", "A"], "H·A"], ["VAL", "comando válido (só um botão)", ["xor", "H", "A"], "H ⊕ A"]]}, {"id": "lib", "titulo": "Liberação da partida (intertravamento)", "entradas": [["P", "pedido deste sentido"], ["O", "botão do outro sentido"], ["E", "emergência acionada"], ["F", "fim de curso deste sentido"]], "dc": [], "saidas": [["LIB", "a partida é liberada", ["and", "P", ["not", "O"], ["not", "E"], ["not", "F"]], "P·O‾·E‾·F‾"]]}, {"id": "ponte", "titulo": "Escrita na ponte H (L298N)", "entradas": [["S1", "bit 1 do sentido (anti-horário)"], ["S0", "bit 0 do sentido (horário)"]], "dc": [], "saidas": [["IN1", "pino IN1 da ponte", ["and", "S0", ["not", "S1"]], "S0·S1‾"], ["IN2", "pino IN2 da ponte", ["and", "S1", ["not", "S0"]], "S1·S0‾"]]}], "estados": {"nos": [["PARADO", "00", [0, 0]], ["GIRANDO", "01", [2.6, 0]], ["TEMPO_MORTO", "10", [1.3, -1.7]], ["EMERGENCIA", "11", [1.3, 1.7]]], "arcos": [["PARADO", "GIRANDO", "LIB", 0.2], ["GIRANDO", "TEMPO_MORTO", "DESLIGA + CONF + FIM", 0.2], ["TEMPO_MORTO", "PARADO", "t ≥ 2 s", 0.2], ["PARADO", "EMERGENCIA", "E", 0.2], ["GIRANDO", "EMERGENCIA", "E", -0.2], ["EMERGENCIA", "PARADO", "E‾ · DESLIGA", 0.2]]}}, "C": {"funcoes": [{"id": "borda", "titulo": "Detector de borda do botão PÁGINA", "entradas": [["ANT", "nível do pino na leitura anterior"], ["ATU", "nível atual do pino"]], "dc": [], "saidas": [["BORDA", "o botão acabou de ser pressionado", ["and", "ANT", ["not", "ATU"]], "ANT·ATU‾"]]}, {"id": "contador", "titulo": "Contador de páginas módulo 4", "entradas": [["Q1", "bit 1 da página"], ["Q0", "bit 0 da página"], ["E", "borda do botão (habilita)"]], "dc": [], "saidas": [["Q1p", "próximo Q1", ["xor", "Q1", ["and", "Q0", "E"]], "Q1 ⊕ Q0·E"], ["Q0p", "próximo Q0", ["xor", "Q0", "E"], "Q0 ⊕ E"]]}, {"id": "pagina", "titulo": "Decodificador da página do LCD", "entradas": [["Q1", "bit 1 da página"], ["Q0", "bit 0 da página"]], "dc": [], "saidas": [["P0", "página V e I", ["nor", "Q1", "Q0"], "(Q1 + Q0)‾"], ["P1", "página P, S e FP", ["and", ["not", "Q1"], "Q0"], "Q1‾·Q0"], ["P2", "página energia e R$", ["and", "Q1", ["not", "Q0"]], "Q1·Q0‾"], ["P3", "página Pmax e tempo", ["and", "Q1", "Q0"], "Q1·Q0"]]}, {"id": "zerar", "titulo": "Zerar a energia", "entradas": [["B", "botão ZERAR pressionado"], ["T", "pressionado há ≥ 3 s"]], "dc": [], "saidas": [["Z", "zera a energia acumulada", ["and", "B", "T"], "B·T"]]}], "estados": {"nos": [["PAG_0 V/I", "00", [0, 1]], ["PAG_1 P/S/FP", "01", [2, 1]], ["PAG_2 E/R$", "10", [2, -1]], ["PAG_3 Pmax", "11", [0, -1]]], "arcos": [["PAG_0 V/I", "PAG_1 P/S/FP", "BORDA", 0.15], ["PAG_1 P/S/FP", "PAG_2 E/R$", "BORDA", 0.15], ["PAG_2 E/R$", "PAG_3 Pmax", "BORDA", 0.15], ["PAG_3 Pmax", "PAG_0 V/I", "BORDA", 0.15]]}}, "D": {"funcoes": [{"id": "janela", "titulo": "Comparador de janela da corrente diferencial", "entradas": [["ARM", "DR armado"], ["D75", "IΔ ≥ 75 mA (0,5·IΔn)"], ["D150", "IΔ ≥ 150 mA (IΔn)"]], "dc": [1, 5], "saidas": [["AL", "LED de pré-alarme", ["and", "ARM", "D75", ["not", "D150"]], "ARM·D75·D150‾"], ["DISP", "condição de disparo", ["and", "ARM", "D150"], "ARM·D150"]]}, {"id": "rearme", "titulo": "Rearme liberado", "entradas": [["R", "REARME pressionado"], ["D", "DR disparado"], ["FG", "fuga ainda presente"], ["T", "botão TESTE pressionado"]], "dc": [], "saidas": [["REARMA", "volta para ARMADO", ["and", "R", "D", ["not", "FG"], ["not", "T"]], "R·D·FG‾·T‾"]]}], "estados": {"nos": [["ARMADO", "00", [0, 0]], ["CONFIRMANDO", "01", [2.4, 0.9]], ["DISPARADO", "10", [2.4, -0.9]]], "arcos": [["ARMADO", "CONFIRMANDO", "DISP", 0.2], ["CONFIRMANDO", "ARMADO", "DISP‾", 0.2], ["CONFIRMANDO", "DISPARADO", "DISP (2ª janela)", 0.2], ["DISPARADO", "ARMADO", "REARMA", 0.2]]}}, "E": {"funcoes": [{"id": "decisao", "titulo": "Decisão do controlador", "entradas": [["AU", "chave em AUTO"], ["IND", "carga indutiva (φ > 0)"], ["BI", "FP < 0,92"], ["BC", "FP < 0,95"]], "dc": [2, 6, 10, 14], "saidas": [["LIGA", "liga um estágio", ["and", "AU", "IND", "BI"], "AU·IND·BI"], ["DESL", "desliga um estágio", ["and", "AU", ["not", "IND"], "BC"], "AU·IND‾·BC"], ["FPOK", "LED FP adequado", ["or", ["and", "IND", ["not", "BI"]], ["and", ["not", "IND"], ["not", "BC"]]], "IND·BI‾ + IND‾·BC‾"]]}, {"id": "somador", "titulo": "Contagem dos estágios ligados (somador completo)", "entradas": [["E1", "estágio 1 ligado"], ["E2", "estágio 2 ligado"], ["E3", "estágio 3 ligado"]], "dc": [], "saidas": [["S", "bit de soma (unidade)", ["xor", ["xor", "E1", "E2"], "E3"], "(E1 ⊕ E2) ⊕ E3"], ["CY", "vai-um (bit 2)", ["or", ["and", "E1", "E2"], ["and", "E1", "E3"], ["and", "E2", "E3"]], "E1·E2 + E1·E3 + E2·E3"]]}, {"id": "alarme", "titulo": "Alarme: FP baixo com o banco esgotado", "entradas": [["LIGA", "controlador pede mais um estágio"], ["E1", "estágio 1 ligado"], ["E2", "estágio 2 ligado"], ["E3", "estágio 3 ligado"]], "dc": [], "saidas": [["ALM", "LED e buzzer de alarme", ["and", "LIGA", "E1", "E2", "E3"], "LIGA·E1·E2·E3"]]}], "estados": {"nos": [["0 estágios", "00", [0, 0]], ["1 estágio", "01", [2, 0]], ["2 estágios", "10", [4, 0]], ["3 estágios", "11", [6, 0]]], "arcos": [["0 estágios", "1 estágio", "LIGA", 0.35], ["1 estágio", "2 estágios", "LIGA", 0.35], ["2 estágios", "3 estágios", "LIGA", 0.35], ["1 estágio", "0 estágios", "DESL", 0.35], ["2 estágios", "1 estágio", "DESL", 0.35], ["3 estágios", "2 estágios", "DESL", 0.35]]}}, "F": {"funcoes": [{"id": "fase", "titulo": "Janela de tensão de uma fase", "entradas": [["BX", "fase abaixo de 0,85 pu"], ["AL", "fase acima de 1,10 pu"]], "dc": [3], "saidas": [["OK", "fase normal (LED da fase)", ["nor", "BX", "AL"], "(BX + AL)‾"]]}, {"id": "normal", "titulo": "Condições normais e alarme (De Morgan)", "entradas": [["FR", "fase R normal"], ["FS", "fase S normal"], ["FT", "fase T normal"], ["Q", "temperatura abaixo do limite"]], "dc": [], "saidas": [["NORMAL", "libera partida e rearme", ["and", "FR", "FS", "FT", "Q"], "FR·FS·FT·Q"], ["ALM", "alguma condição anormal", ["nand", "FR", "FS", "FT", "Q"], "(FR·FS·FT·Q)‾"]]}, {"id": "selo", "titulo": "Selo do contator (latch SR)", "entradas": [["M", "motor ligado (estado atual)"], ["P", "PARTIDA liberada"], ["PA", "PARADA pressionada"], ["X", "falha travada"]], "dc": [], "saidas": [["Mp", "próximo estado do motor", ["and", ["or", "P", "M"], ["not", "PA"], ["not", "X"]], "(P + M)·PA‾·X‾"]]}], "estados": {"nos": [["PRONTO", "00", [0, 0]], ["LIGADO", "01", [2.6, 0]], ["BLOQUEADO", "10", [1.3, -1.8]]], "arcos": [["PRONTO", "LIGADO", "P (PARTIDA · NORMAL)", 0.25], ["LIGADO", "PRONTO", "PARADA", 0.25], ["LIGADO", "BLOQUEADO", "falha temporizada", 0.2], ["PRONTO", "BLOQUEADO", "falha temporizada", -0.2], ["BLOQUEADO", "PRONTO", "REARME · NORMAL", -0.2]]}}};/*LOGICA-FIM*/
+// Bits de entrada de cada função lógica, lidos do estado do simulador
+const okPu = (v) => v >= 0.85 && v <= 1.1;
+const BITS = {
+  A: {
+    mag: (s, io) => ({ CC: io.chave("curva"), M4: s.I >= 2, M8: s.I >= 4 }),
+    dec: (s) => ({ Q1: s.estado === "MAGNETICO" || s.estado === "DESLIGADO", Q0: s.estado === "TERMICO" || s.estado === "DESLIGADO" }),
+    rearme: (s) => ({ R: performance.now() < (s.pulsoAte || 0), D: s.estado !== "FECHADO", Q: s.termico > 0.3 }),
+  },
+  B: {
+    conflito: (s, io) => ({ H: io.segura("h"), A: io.segura("a") }),
+    lib: (s, io) => { const anti = io.segura("a") && !io.segura("h"); return { P: io.segura(anti ? "a" : "h"), O: io.segura(anti ? "h" : "a"), E: s.estado === "EMERGENCIA", F: io.chave(anti ? "fca" : "fch") }; },
+    ponte: (s) => ({ S1: s.sentido === -1, S0: s.sentido === 1 }),
+  },
+  C: {
+    borda: (s) => { const b = bordaC(s); return { ANT: b.ant, ATU: b.atu }; },
+    contador: (s) => { const b = bordaC(s), q = b.pulso ? b.qAntes : s.pag; return { Q1: (q >> 1) & 1, Q0: q & 1, E: b.pulso }; },
+    pagina: (s) => ({ Q1: (s.pag >> 1) & 1, Q0: s.pag & 1 }),
+    zerar: (s, io) => ({ B: io.segura("zerar"), T: io.segura("zerar") && (s.segZerar >= 3 || s.segZerar < -1) }),
+  },
+  D: {
+    janela: (s) => ({ ARM: s.estado === "ARMADO", D75: s.delta >= 0.075, D150: s.delta >= 0.15 }),
+    rearme: (s, io) => ({ R: io.segura("rearme"), D: s.estado === "DISPARADO", FG: io.ctl.fuga >= 0.15, T: io.segura("teste") }),
+  },
+  E: {
+    decisao: (s, io) => ({ AU: io.chave("auto"), IND: s.phi > 0, BI: s.fp < 0.92, BC: s.fp < 0.95 }),
+    somador: (s) => ({ E1: s.lig[0], E2: s.lig[1], E3: s.lig[2] }),
+    alarme: (s, io) => ({ LIGA: io.chave("auto") && s.phi > 0 && s.fp < 0.92, E1: s.lig[0], E2: s.lig[1], E3: s.lig[2] }),
+  },
+  F: {
+    fase: (s, io) => ({ BX: io.ctl.R < 0.85, AL: io.ctl.R > 1.1 }),
+    normal: (s, io) => { const lim = s.falha === "SOBRETEMP" ? 60 : 70; return { FR: okPu(io.ctl.R), FS: okPu(io.ctl.S), FT: okPu(io.ctl.T), Q: io.ctl.temp < lim }; },
+    selo: (s, io) => { const lim = s.falha === "SOBRETEMP" ? 60 : 70, normal = ["R", "S", "T"].every((k) => okPu(io.ctl[k])) && s.deseq <= 0.1 && io.ctl.temp < lim;
+      return { M: s.motor, P: io.segura("partida") && s.falha === "OK" && normal, PA: io.segura("parada"), X: s.falha !== "OK" }; },
+  },
+};
+// Tema C: a borda do botão dura 1 quadro; aqui ela fica visível por 400 ms
+function bordaC(s) {
+  const atu = !sim.segurando.pag, agora = performance.now();
+  if (s._lgAtu === undefined) s._lgAtu = atu;
+  if (atu !== s._lgAtu) { if (!atu) { s._lgQ = (s.pag + 3) % 4; s._lgAte = agora + 400; } s._lgAtu = atu; s._lgMud = agora; }
+  const pulso = agora < (s._lgAte || 0);
+  return { atu, ant: agora - (s._lgMud || 0) < 400 ? !atu : atu, pulso, qAntes: s._lgQ ?? s.pag };
+}
+const ESTADO_ATUAL = {
+  A: (s) => s.estado, B: (s) => s.estado,
+  C: (s) => LOGICA.C.estados.nos[s.pag][0],
+  D: (s) => (s.estado === "DISPARADO" ? "DISPARADO" : s.tDet !== null ? "CONFIRMANDO" : "ARMADO"),
+  E: (s) => LOGICA.E.estados.nos[s.lig.filter(Boolean).length][0],
+  F: (s) => (s.falha !== "OK" ? "BLOQUEADO" : s.motor ? "LIGADO" : "PRONTO"),
+};
+
+const TEMAS = [
+// ---------------------------------------------------------------- A
+{
+  id: "A", curto: "Disjuntor", nome: "Disjuntor didático", sub: "Curto-circuito e sobrecarga · curvas B e C",
+  desc: "Mede a corrente da carga e reproduz as duas funções do disjuntor termomagnético: o disparo térmico (tempo inverso, I²t) e o magnético (instantâneo). A chave escolhe a curva B (4·In) ou C (8·In). In = 0,50 A. Empurre a alavanca para cima para ligar: no disparo ela cai sozinha, como num disjuntor real.",
+  caixa: [174.8, 124.8, 52.4], lcd: [120, 82],
+  painel: [
+    { t: "led", x: 20, y: 92, rot: "FECHADO", cor: COR.verde, id: "ok" },
+    { t: "led", x: 42, y: 92, rot: "TÉRMICO", cor: COR.amarelo, id: "term" },
+    { t: "led", x: 64, y: 92, rot: "CURTO", cor: COR.vermelho, id: "mag" },
+    { t: "chave", x: 25, y: 60, rot: "CURVA B | C", id: "curva" },
+    { t: "manopla", x: 62, y: 58, id: "manopla" },
+    { t: "buzzer", x: 150, y: 35 },
+    { t: "borne", x: 20, y: 26, cor: "#d42a2a", id: "f+" }, { t: "borne", x: 36, y: 26, cor: "#1b1b1b", id: "f-" }, { t: "texto", x: 28, y: 14, rot: "FONTE 12 V" },
+    { t: "borne", x: 60, y: 26, cor: "#d42a2a", id: "c+" }, { t: "borne", x: 76, y: 26, cor: "#1b1b1b", id: "c-" }, { t: "texto", x: 68, y: 14, rot: "CARGA" },
+  ],
+  bancada: [{ t: "lampada", x: 255, y: 62, fios: ["c+", "c-"], rot: "CARGA 12 V · toque liga/desliga" }],
+  controles: [{ id: "i", rot: "Corrente da carga", min: 0, max: 5, passo: 0.005, valor: 0.4, un: "A", d: 3, dica: "In = 0,50 A · térmico a partir de 0,565 A (1,13·In)" }],
+  rapidos: [["Nominal 0,50 A", { i: 0.5 }], ["1,45·In (0,725 A)", { i: 0.725 }], ["2,55·In (1,275 A)", { i: 1.275 }], ["Curto 2,0 A", { i: 2.0 }], ["Curto 4,0 A", { i: 4.0 }], ["Liga/desliga carga", "cargaOff"]],
+  roteiro: ["Empurre a alavanca para cima: o disjuntor liga e a lâmpada acende", "0,50 A (1,0·In): não deve atuar", "0,725 A (1,45·In): térmico em ≈ 31 s (use ×10 no tempo)", "1,275 A (2,55·In): térmico em ≈ 4,9 s", "2,0 A na curva B: magnético instantâneo", "2,0 A na curva C: térmico em ≈ 1,7 s", "4,0 A: magnético nas duas curvas", "Subir a alavanca logo após um disparo térmico: ela volta para baixo até esfriar", "Puxe a alavanca para baixo: desliga à mão"],
+  criar: () => ({ estado: "DESLIGADO", termico: 0, tSobre: null, recuoAte: 0, pulsoAte: 0 }),
+  passo(s, dt, io) {
+    const In = 0.5, Ip = 1.13 * In, K = 20, TAU = 15;
+    const curvaC = io.chave("curva");
+    const I = s.estado === "FECHADO" && !io.chave("cargaOff") ? io.ctl.i : 0;
+    s.I = I;
+    if (s.estado === "FECHADO") {
+      const m = curvaC ? 8 : 4;
+      if (I >= m * In) {
+        s.estado = "MAGNETICO"; io.bip(160, 60); // "clac" da alavanca caindo
+        io.log(`DISPARO MAGNÉTICO: ${fmt(I)} A = ${fmt(I / In, 1)}·In (limiar ${m}·In, curva ${curvaC ? "C" : "B"})`, "critico");
+        io.bipes(3, 2000, 80);
+      } else {
+        if (I > Ip) { const r = I / Ip; s.termico += dt / (K / (r * r - 1)); if (s.tSobre === null) s.tSobre = io.t; }
+        else { s.termico -= s.termico * dt / TAU; s.tSobre = null; }
+        if (s.termico >= 1) {
+          s.termico = 1; s.estado = "TERMICO"; io.bip(160, 60);
+          io.log(`DISPARO TÉRMICO após ${fmt(io.t - (s.tSobre ?? io.t), 1)} s em ${fmt(I / In, 2)}·In (curva ${curvaC ? "C" : "B"})`, "alerta");
+          io.bip(1000, 600);
+        }
+      }
+    } else s.termico -= s.termico * dt / TAU;
+    s.termico = clamp(s.termico, 0, 1);
+    if (io.borda("manopla")) {
+      s.pulsoAte = performance.now() + 300;
+      if (s.estado === "FECHADO") { s.estado = "DESLIGADO"; io.log("Alavanca para baixo: disjuntor desligado à mão", "info"); }
+      else if (s.termico <= 0.3) { s.estado = "FECHADO"; s.tSobre = null; io.log("Alavanca para cima: disjuntor ligado", "ok"); }
+      else { s.recuoAte = performance.now() + 320; io.log(`A alavanca não trava: elemento térmico ainda em ${fmt(s.termico * 100, 0)} % (precisa < 30 %)`, "alerta"); io.bip(400, 200); }
+    }
+  },
+  saida(s, io) {
+    const C = io.chave("curva") ? "C" : "B";
+    const alterna = Math.floor(io.t / 1.5) % 2 === 0;
+    const disparo = s.estado === "TERMICO" || s.estado === "MAGNETICO";
+    const l2 = s.estado === "FECHADO" ? `OK  Term:${Math.round(s.termico * 100)}%`
+      : s.estado === "DESLIGADO" ? (s.termico > 0.3 ? `DESLIG. Term:${Math.round(s.termico * 100)}%` : "DESLIGADO")
+      : alterna ? (s.estado === "TERMICO" ? "TRIP SOBRECARGA" : "TRIP CURTO")
+      : s.termico > 0.3 ? `ESFRIANDO ${Math.round(s.termico * 100)}%` : "SUBA A ALAVANCA";
+    const passo = s.estado === "FECHADO" ? null
+      : s.estado === "DESLIGADO" ? (s.termico > 0.3 ? `Disjuntor desligado. O elemento térmico está em ${Math.round(s.termico * 100)} %: espere esfriar abaixo de 30 % e empurre a alavanca para cima.` : "Disjuntor desligado: toque na alavanca para empurrá-la para cima e ligar.")
+      : s.termico > 0.3 ? `Disjuntor aberto (${s.estado === "TERMICO" ? "sobrecarga" : "curto"}). O elemento térmico está em ${Math.round(s.termico * 100)} %: espere esfriar abaixo de 30 % e empurre a alavanca para cima. Reduza a corrente antes, senão ele dispara de novo.`
+      : `Disjuntor aberto (${s.estado === "TERMICO" ? "sobrecarga" : "curto"}). Reduza a corrente da carga e empurre a alavanca para cima.`;
+    return {
+      passo, manopla: s.estado === "FECHADO" ? "cima" : performance.now() < s.recuoAte ? "recuo" : "baixo",
+      leds: { ok: s.estado === "FECHADO", term: s.estado === "TERMICO", mag: s.estado === "MAGNETICO" },
+      lcd: [`I=${s.I.toFixed(2)}A Curva ${C}`, l2],
+      lampada: s.I > 0.01 ? 0.4 + 0.6 * clamp(s.I / 1.2, 0, 1) : 0, correnteCarga: s.I,
+      pilula: s.estado === "FECHADO" ? (s.termico > 0.01 ? ["AQUECENDO", "alerta"] : ["FECHADO", "ok"]) : s.estado === "DESLIGADO" ? ["DESLIGADO", "alerta"] : [s.estado === "TERMICO" ? "DISPARO TÉRMICO" : "DISPARO MAGNÉTICO", "critico"],
+      leituras: [["Interruptor da carga", io.chave("cargaOff") ? "desligado" : "ligado"], ["Corrente", `${fmt(s.I, 3)} A`], ["Múltiplo de In", `${fmt(s.I / 0.5, 2)}·In`], ["Elemento térmico", `${fmt(s.termico * 100, 1)} %`], ["Curva", C], ["Alavanca", s.estado === "FECHADO" ? "para cima (ligado)" : disparo ? "caiu (disparo)" : "para baixo (desligado)"], ["Relé da carga", s.estado === "FECHADO" ? "fechado" : "aberto"]],
+    };
+  },
+},
+// ---------------------------------------------------------------- B
+{
+  id: "B", curto: "Painel motor", nome: "Painel de comando de motor CC", sub: "Liga/desliga · reversão · intertravamento · emergência",
+  desc: "Comanda um motor CC de 12 V por ponte H. O intertravamento rejeita os dois sentidos juntos, impede inverter com o motor girando (é preciso desligar e esperar o tempo morto de 2 s) e nunca liga IN1 e IN2 ao mesmo tempo. Gire o potenciômetro para mudar a velocidade.",
+  caixa: [174.8, 124.8, 52.4], lcd: [120, 82],
+  painel: [
+    { t: "led", x: 20, y: 92, rot: "HORÁRIO", cor: COR.verde, id: "h" },
+    { t: "led", x: 45, y: 92, rot: "ANTI", cor: COR.ciano, id: "a" },
+    { t: "led", x: 70, y: 92, rot: "FALHA", cor: COR.vermelho, id: "f" },
+    { t: "botao", x: 20, y: 62, rot: "LIGA H", cor: "#1f9d4b", id: "h" },
+    { t: "botao", x: 45, y: 62, rot: "LIGA A", cor: "#1f9d4b", id: "a" },
+    { t: "botao", x: 70, y: 62, rot: "DESLIGA", cor: "#d42a2a", id: "d" },
+    { t: "pot", x: 115, y: 35, rot: "VELOCIDADE", id: "vel" },
+    { t: "emergencia", x: 150, y: 40, rot: "EMERGÊNCIA", id: "emerg" },
+    { t: "buzzer", x: 95, y: 52 },
+    { t: "borne", x: 15, y: 26, cor: "#d42a2a" }, { t: "borne", x: 29, y: 26, cor: "#1b1b1b" }, { t: "texto", x: 22, y: 14, rot: "12 V" },
+    { t: "borne", x: 45, y: 26, cor: "#d42a2a", id: "m+" }, { t: "borne", x: 59, y: 26, cor: "#1b1b1b", id: "m-" }, { t: "texto", x: 52, y: 14, rot: "MOTOR" },
+    { t: "borne", x: 75, y: 26, cor: "#e8e8e8", id: "fc1" }, { t: "borne", x: 89, y: 26, cor: "#e8e8e8", id: "fc2" }, { t: "texto", x: 82, y: 14, rot: "FIM CURSO" },
+  ],
+  bancada: [
+    { t: "motor", x: 262, y: 70, fios: ["m+", "m-"], rot: "MOTOR CC 12 V" },
+    { t: "fimcurso", x: 225, y: -45, id: "fch", rot: "FIM CURSO H" },
+    { t: "fimcurso", x: 295, y: -45, id: "fca", rot: "FIM CURSO A" },
+  ],
+  controles: [{ id: "vel", rot: "Velocidade (potenciômetro)", min: 0, max: 1, passo: 0.01, valor: 0.7, un: "%", d: 0, escala: 100, dica: "PWM de 24 % a 100 % no pino ENA" }],
+  rapidos: [["Apertar H + A juntos", "conflito"], ["Fim de curso H", "fch"], ["Fim de curso A", "fca"]],
+  roteiro: ["LIGA H com o motor parado: gira no sentido horário com rampa de 1,5 s", "LIGA A com o motor girando H: rejeitado (DESLIGUE ANTES)", "H + A juntos (dois dedos ou atalho): rejeitado (CONFLITO)", "DESLIGA e LIGA A em menos de 2 s: AGUARDE PARADA", "Fim de curso H durante o giro H: para e bloqueia H", "Emergência durante o giro: para na hora; rearme = soltar + DESLIGA"],
+  criar: () => ({ estado: "PARADO", sentido: 0, inicio: 0, pwm: 0, msg: "PRONTO", falha: false, vel: 0, ang: 0 }),
+  passo(s, dt, io) {
+    const ev = (m, falha) => { s.msg = m; s.falha = falha; io.log(`${m}`, falha ? "alerta" : "info"); if (falha) io.bip(600, 250); };
+    const emerg = io.chave("emerg");
+    const fim = (sen) => (sen === 1 && io.chave("fch")) || (sen === -1 && io.chave("fca"));
+    const desligar = (m, falha) => { const g = s.estado === "GIRANDO"; s.sentido = 0; s.pwm = 0; s.estado = g ? "TEMPO_MORTO" : "PARADO"; s.inicio = io.t; ev(m, falha); };
+    const pedir = (sen) => {
+      if (s.estado === "EMERGENCIA") return ev("BLOQ EMERGENCIA", true);
+      if (s.estado === "TEMPO_MORTO") return ev("AGUARDE PARADA", true);
+      if (s.estado === "GIRANDO") { if (sen !== s.sentido) ev("DESLIGUE ANTES", true); return; }
+      if (fim(sen)) return ev("FIM DE CURSO", true);
+      s.sentido = sen; s.estado = "GIRANDO"; s.inicio = io.t; ev(sen === 1 ? "LIGA HORARIO" : "LIGA ANTI", false);
+    };
+    if (emerg && s.estado !== "EMERGENCIA") { s.sentido = 0; s.pwm = 0; s.estado = "EMERGENCIA"; s.inicio = io.t; ev("EMERGENCIA", true); }
+    const bh = io.borda("h"), ba = io.borda("a");
+    if (io.borda("d")) {
+      if (s.estado === "EMERGENCIA" && !emerg) { s.estado = "PARADO"; ev("REARMADO", false); }
+      else if (s.estado === "GIRANDO") desligar("DESLIGADO", false);
+    } else if ((bh && (ba || io.segura("a"))) || (ba && io.segura("h"))) {
+      if (s.estado === "GIRANDO") desligar("CONFLITO", true); else ev("CONFLITO", true);
+    } else if (bh) pedir(1); else if (ba) pedir(-1);
+
+    if (s.estado === "GIRANDO") {
+      if (fim(s.sentido)) desligar("FIM DE CURSO", false);
+      else {
+        const alvo = Math.round(60 + io.ctl.vel * 195), dec = io.t - s.inicio;
+        s.pwm = dec >= 1.5 ? alvo : Math.round(60 + (alvo - 60) * dec / 1.5);
+      }
+    } else if (s.estado === "TEMPO_MORTO" && io.t - s.inicio >= 2) { s.estado = "PARADO"; ev("PRONTO", false); }
+    // inércia do motor (velocidade real segue o PWM aplicado)
+    const alvoVel = s.sentido * s.pwm / 255;
+    s.vel += (alvoVel - s.vel) * Math.min(1, dt * 2.2);
+  },
+  saida(s, io) {
+    const pisca = s.estado === "EMERGENCIA" ? Math.floor(io.t * 4) % 2 === 0 : s.falha;
+    const l1 = s.estado === "PARADO" ? "PARADO" : s.estado === "TEMPO_MORTO" ? "PARANDO..." : s.estado === "EMERGENCIA" ? "!! EMERGENCIA !!" :
+      `${s.sentido === 1 ? "HORARIO  " : "ANTI-HOR "}PWM${Math.round(s.pwm * 100 / 255)}%`;
+    return {
+      passo: s.estado === "EMERGENCIA" ? (io.chave("emerg") ? "Emergência acionada: toque no botão vermelho para soltá-lo e depois aperte DESLIGA para rearmar." : "Emergência solta: aperte DESLIGA para rearmar o painel.") : null,
+      leds: { h: s.sentido === 1, a: s.sentido === -1, f: pisca },
+      lcd: [l1, s.msg], motor: s.vel,
+      pilula: s.estado === "EMERGENCIA" ? ["EMERGÊNCIA", "critico"] : s.estado === "GIRANDO" ? [s.sentido === 1 ? "GIRANDO HORÁRIO" : "GIRANDO ANTI", "ok"] : s.estado === "TEMPO_MORTO" ? ["TEMPO MORTO", "alerta"] : ["PARADO", "ok"],
+      leituras: [["Estado", s.estado.replace("_", " ")], ["IN1 / IN2", `${s.sentido === 1 ? 1 : 0} / ${s.sentido === -1 ? 1 : 0}`], ["ENA (PWM)", `${Math.round(s.pwm * 100 / 255)} %`], ["Rotação relativa", `${fmt(s.vel * 100, 0)} %`], ["Fins de curso", `H ${io.chave("fch") ? "atuado" : "livre"} · A ${io.chave("fca") ? "atuado" : "livre"}`]],
+    };
+  },
+},
+// ---------------------------------------------------------------- C
+{
+  id: "C", curto: "Medidor", nome: "Medidor de energia didático", sub: "Tensão · corrente · potência · FP · energia",
+  desc: "Calcula Vrms, Irms, potência ativa P = média(v·i), aparente S = V·I, fator de potência e energia E = Σ P·Δt. Potência é a taxa (W); energia é o acumulado (Wh), a área sob a curva de potência. Use o tempo acelerado para ver a energia subir e o LED piscar a cada Wh.",
+  caixa: [174.8, 124.8, 52.4], lcd: [120, 82],
+  painel: [
+    { t: "botao", x: 20, y: 62, rot: "PÁGINA", cor: "#2f6fe0", id: "pag" },
+    { t: "botao", x: 45, y: 62, rot: "ZERAR 3s", cor: "#d42a2a", id: "zerar" },
+    { t: "led", x: 70, y: 62, rot: "1 Wh", cor: COR.vermelho, id: "pulso" },
+    { t: "borne", x: 15, y: 26, cor: "#d42a2a" }, { t: "borne", x: 29, y: 26, cor: "#1b1b1b" }, { t: "texto", x: 22, y: 14, rot: "FONTE" },
+    { t: "borne", x: 50, y: 26, cor: "#d42a2a", id: "c+" }, { t: "borne", x: 64, y: 26, cor: "#1b1b1b", id: "c-" }, { t: "texto", x: 57, y: 14, rot: "CARGA" },
+  ],
+  bancada: [{ t: "lampada", x: 255, y: 62, fios: ["c+", "c-"], rot: "CARGA · toque liga/desliga" }],
+  controles: [
+    { id: "v", rot: "Tensão da fonte", min: 0, max: 25, passo: 0.05, valor: 12, un: "V", d: 2 },
+    { id: "i", rot: "Corrente da carga", min: 0, max: 5, passo: 0.005, valor: 1.5, un: "A", d: 3 },
+    { id: "phi", rot: "Defasagem V × I (carga CA)", min: 0, max: 75, passo: 1, valor: 0, un: "°", d: 0, dica: "0° = CC ou carga resistiva (FP = 1)" },
+  ],
+  rapidos: [["1 lâmpada (12 V · 1,5 A)", { v: 12, i: 1.5, phi: 0 }], ["3 lâmpadas (12 V · 4,2 A)", { v: 12, i: 4.2, phi: 0 }], ["Carga indutiva (φ = 37°)", { v: 12, i: 2, phi: 37 }], ["Liga/desliga carga", "cargaOff"]],
+  roteiro: ["Compare P no LCD com V × I calculado", "Troque de página: V/I → P/S/FP → E/R$ → Pmax", "Deixe 3 lâmpadas com tempo ×60 e veja o LED piscar a cada Wh", "Ponha φ = 37°: P cai para 80 % de S (FP = 0,80)", "Segure ZERAR por 3 s para zerar a energia"],
+  criar: () => ({ wh: 0, pmax: 0, pag: 0, pulsoAte: -1, prox: 1, segZerar: 0, V: 0, I: 0, P: 0, S: 0, FP: 1, ligadoS: 0 }),
+  passo(s, dt, io) {
+    const iCarga = io.chave("cargaOff") ? 0 : io.ctl.i;
+    s.V = io.ctl.v; s.I = iCarga < 0.03 ? 0 : iCarga;
+    s.S = s.V * s.I; s.FP = s.S > 0.01 ? Math.cos(io.ctl.phi * Math.PI / 180) : 1; s.P = s.S * s.FP;
+    s.wh += s.P * dt / 3600; s.pmax = Math.max(s.pmax, s.P); s.ligadoS += dt;
+    if (s.wh >= s.prox) { s.prox = Math.floor(s.wh) + 1; s.pulsoAte = io.t + 0.15 * io.escala; io.log(`Pulso: ${Math.floor(s.wh)} Wh acumulados`, "info"); }
+    if (io.borda("pag")) s.pag = (s.pag + 1) % 4;
+    if (io.segura("zerar")) { s.segZerar += dt / io.escala; if (s.segZerar >= 3) { s.wh = 0; s.pmax = 0; s.prox = 1; s.segZerar = -99; io.log("Energia zerada (EEPROM)", "ok"); io.bip(1200, 150); } }
+    else s.segZerar = 0;
+  },
+  saida(s, io) {
+    const p = s.pag, L = [
+      [`V=${s.V.toFixed(2)} V`, `I=${s.I.toFixed(3)} A`],
+      [`P=${s.P.toFixed(2)} W`, `S=${s.S.toFixed(2)} FP=${s.FP.toFixed(2)}`],
+      [`E=${s.wh.toFixed(3)} Wh`, `R$ ${(s.wh / 1000 * 0.85).toFixed(4)}`],
+      [`Pmax=${s.pmax.toFixed(2)} W`, `Ligado ${Math.floor(s.ligadoS / 60)} min`],
+    ][p];
+    return {
+      leds: { pulso: io.t < s.pulsoAte }, lcd: L, lampada: s.P > 0.05 ? 0.4 + 0.6 * clamp(s.P / 45, 0, 1) : 0, correnteCarga: s.I,
+      pilula: s.P > 0 ? [`${fmt(s.P, 1)} W`, "ok"] : ["SEM CARGA", "alerta"],
+      leituras: [["Interruptor da carga", io.chave("cargaOff") ? "desligado" : "ligado"], ["Vrms", `${fmt(s.V)} V`], ["Irms", `${fmt(s.I, 3)} A`], ["P (ativa)", `${fmt(s.P)} W`], ["S (aparente)", `${fmt(s.S)} VA`], ["FP", fmt(s.FP)], ["Energia", `${fmt(s.wh, 4)} Wh`], ["Custo (R$ 0,85/kWh)", `R$ ${fmt(s.wh / 1000 * 0.85, 4)}`], ["Pmax", `${fmt(s.pmax)} W`]],
+    };
+  },
+},
+// ---------------------------------------------------------------- D
+{
+  id: "D", curto: "DR", nome: "DR didático", sub: "Corrente diferencial residual",
+  desc: "Compara a corrente de ida com a de retorno. Se parte dela escoa por outro caminho (fuga), surge IΔ = |I_ida − I_retorno|. Com IΔ ≥ 150 mA o relé abre e o firmware mede o tempo de atuação (limite normativo de 300 ms). O botão T injeta 250 mA de fuga, como o teste de um DR real.",
+  caixa: [174.8, 124.8, 52.4], lcd: [120, 82],
+  painel: [
+    { t: "led", x: 20, y: 92, rot: "ARMADO", cor: COR.verde, id: "ok" },
+    { t: "led", x: 42, y: 92, rot: "DISPARO", cor: COR.vermelho, id: "trip" },
+    { t: "led", x: 64, y: 92, rot: "50% IΔn", cor: COR.amarelo, id: "alerta" },
+    { t: "botao", x: 20, y: 62, rot: "REARME", cor: "#2f6fe0", id: "rearme" },
+    { t: "botao", x: 45, y: 62, rot: "TESTE T", cor: "#e0b400", id: "teste" },
+    { t: "buzzer", x: 75, y: 62 },
+    { t: "borne", x: 15, y: 26, cor: "#d42a2a" }, { t: "borne", x: 29, y: 26, cor: "#1b1b1b" }, { t: "texto", x: 22, y: 14, rot: "FONTE" },
+    { t: "borne", x: 50, y: 26, cor: "#d42a2a", id: "c+" }, { t: "borne", x: 64, y: 26, cor: "#1b1b1b", id: "c-" }, { t: "texto", x: 57, y: 14, rot: "CARGA" },
+    { t: "borne", x: 85, y: 26, cor: "#1e9e46", id: "fuga", rot: "FUGA" },
+  ],
+  bancada: [{ t: "lampada", x: 255, y: 70, fios: ["c+", "c-"], rot: "CARGA · toque liga/desliga" }, { t: "resfuga", x: 235, y: -40, fio: "fuga", rot: "R FUGA" }],
+  controles: [
+    { id: "carga", rot: "Corrente da carga", min: 0, max: 2, passo: 0.01, valor: 1, un: "A", d: 2 },
+    { id: "fuga", rot: "Corrente de fuga", min: 0, max: 0.5, passo: 0.005, valor: 0, un: "mA", d: 0, escala: 1000, dica: "IΔn = 150 mA · não pode atuar abaixo de 75 mA" },
+  ],
+  rapidos: [["Sem fuga", { fuga: 0 }], ["0,5·IΔn (75 mA)", { fuga: 0.075 }], ["1·IΔn (150 mA)", { fuga: 0.15 }], ["2·IΔn (300 mA)", { fuga: 0.3 }], ["Liga/desliga carga", "cargaOff"]],
+  roteiro: ["Fuga 0 mA: não atua", "75 mA (0,5·IΔn): NÃO atua, só acende o pré-alarme", "150 mA (1·IΔn): atua em ≤ 300 ms (veja o tempo no registro)", "Botão T: atua e o LCD mostra TESTE", "Rearme com a fuga mantida: negado"],
+  criar: () => ({ estado: "ARMADO", tDet: null, tempo: 0, porTeste: false, ida: 0, ret: 0, delta: 0 }),
+  passo(s, dt, io) {
+    const IDN = 0.15, teste = io.segura("teste");
+    const fuga = io.ctl.fuga + (teste ? 0.25 : 0);
+    if (s.estado === "ARMADO") { s.ida = io.chave("cargaOff") ? 0 : io.ctl.carga; s.ret = Math.max(0, s.ida - fuga); } else { s.ida = s.ret = 0; }
+    s.delta = Math.abs(s.ida - s.ret);
+    if (s.estado === "ARMADO") {
+      if (s.delta >= IDN) {
+        if (s.tDet === null) s.tDet = io.t;
+        if (io.t - s.tDet >= 0.034) {   // 2 janelas de ~17 ms
+          s.estado = "DISPARADO"; s.tempo = Math.round((io.t - s.tDet) * 1000 + 17); s.porTeste = teste; s.tDet = null;
+          io.log(`DISPARO: IΔ = ${fmt(s.delta * 1000, 0)} mA, tempo = ${s.tempo} ms (${s.tempo <= 300 ? "dentro" : "ACIMA"} de 300 ms)${teste ? " · botão TESTE" : ""}`, "critico");
+          io.bip(1800, 700);
+        }
+      } else s.tDet = null;
+    }
+    if (io.borda("rearme") && s.estado === "DISPARADO") {
+      if (io.ctl.fuga >= IDN || teste) { io.log("Rearme negado: a fuga continua", "alerta"); io.bip(400, 300); }
+      else { s.estado = "ARMADO"; io.log("Rearmado", "ok"); }
+    }
+    s.fugaVis = s.estado === "ARMADO" ? fuga : 0;
+  },
+  saida(s, io) {
+    const mA = (v) => String(Math.round(v * 1000)).padStart(4, " ");
+    const lcd = s.estado === "ARMADO" ? [`Ida ${mA(s.ida)} Ret${mA(s.ret)}`, `Dif ${mA(s.delta)}mA  OK`] : [s.porTeste ? "DISPARO (TESTE)" : "DISPARO: FUGA!", `t=${s.tempo}ms Rearme`];
+    return {
+      passo: s.estado === "DISPARADO" ? (io.ctl.fuga >= 0.15 ? `DR disparado. A fuga ainda está em ${Math.round(io.ctl.fuga * 1000)} mA (limite 150 mA): reduza a fuga e aperte REARME.` : "DR disparado. Solte o botão TESTE, se estiver apertado, e aperte REARME.") : null,
+      leds: { ok: s.estado === "ARMADO", trip: s.estado === "DISPARADO", alerta: s.estado === "ARMADO" && s.delta >= 0.075 },
+      lcd, lampada: s.estado === "ARMADO" && s.ida > 0.01 ? 0.4 + 0.6 * clamp(s.ida / 1.4, 0, 1) : 0, correnteCarga: s.ida, fuga: clamp(s.fugaVis / 0.3, 0, 1),
+      pilula: s.estado === "DISPARADO" ? ["DISPARADO", "critico"] : s.delta >= 0.075 ? ["PRÉ-ALARME", "alerta"] : ["ARMADO", "ok"],
+      leituras: [["I ida", `${fmt(s.ida * 1000, 0)} mA`], ["I retorno", `${fmt(s.ret * 1000, 0)} mA`], ["IΔ", `${fmt(s.delta * 1000, 0)} mA`], ["IΔn", "150 mA"], ["Último tempo de atuação", s.tempo ? `${s.tempo} ms` : "—"]],
+    };
+  },
+},
+// ---------------------------------------------------------------- E
+{
+  id: "E", curto: "Capacitores", nome: "Banco de capacitores didático", sub: "Controle automático de fator de potência",
+  desc: "A carga absorve P e Q indutivo; cada estágio injeta 150 var capacitivos. O controlador liga um estágio se o FP indutivo cair abaixo de 0,92 (limite da ANEEL) e desliga se o FP capacitivo cair abaixo de 0,95. Uma manobra a cada 3 s e 10 s de descarga antes de religar o mesmo capacitor.",
+  caixa: [194.8, 134.8, 57.4], lcd: [135, 90],
+  painel: [
+    { t: "led", x: 20, y: 95, rot: "FP OK", cor: COR.verde, id: "fpok" },
+    { t: "led", x: 45, y: 95, rot: "ALARME", cor: COR.vermelho, id: "alarme" },
+    { t: "chave", x: 22, y: 62, rot: "OFF | AUTO", id: "auto", inicial: true },
+    { t: "buzzer", x: 60, y: 62 },
+    { t: "borne", x: 15, y: 26, cor: "#d42a2a" }, { t: "borne", x: 29, y: 26, cor: "#1b1b1b" }, { t: "texto", x: 22, y: 14, rot: "12 V CA" },
+    { t: "borne", x: 50, y: 26, cor: "#d42a2a", id: "c+" }, { t: "borne", x: 64, y: 26, cor: "#1b1b1b", id: "c-" }, { t: "texto", x: 57, y: 14, rot: "CARGA RL" },
+  ],
+  bancada: [{ t: "bobina", x: 270, y: 95, fios: ["c+", "c-"], rot: "CARGA RL" }, { t: "capacitores", x: 290, y: 20 }],
+  controles: [
+    { id: "p", rot: "Potência ativa da carga", min: 0, max: 800, passo: 5, valor: 500, un: "W", d: 0 },
+    { id: "q", rot: "Reativo indutivo da carga", min: 0, max: 600, passo: 5, valor: 400, un: "var", d: 0 },
+  ],
+  rapidos: [["P 500 · Q 400 (FP 0,78)", { p: 500, q: 400 }], ["P 500 · Q 150", { p: 500, q: 150 }], ["Reduzir Q para 50", { q: 50 }], ["P 200 · Q 600 (alarme)", { p: 200, q: 600 }]],
+  roteiro: ["P 500 / Q 400: liga 2 estágios e chega a FP 0,98 indutivo", "P 500 / Q 150: FP 0,96, nenhum estágio", "Com 2 estágios, reduza Q para 50: sobrecompensa e desliga 1", "P 200 / Q 600: liga os 3 e acende o alarme", "Chave em OFF: compare o FP sem banco"],
+  criar: () => ({ lig: [false, false, false], mud: [-1e9, -1e9, -1e9], dec: -1e9, alarme: false, phi: 0, fp: 1, qnet: 0 }),
+  passo(s, dt, io) {
+    const QE = 150, TDEC = 3, TDES = 10, n = () => s.lig.filter(Boolean).length;
+    const P = io.ctl.p, Q = io.ctl.q;
+    s.qnet = Q - n() * QE;
+    s.phi = P < 1 && Math.abs(s.qnet) < 1 ? 0 : Math.atan2(s.qnet, P) * 180 / Math.PI;
+    s.fp = Math.cos(s.phi * Math.PI / 180);
+    const man = (i, on) => { s.lig[i] = on; s.mud[i] = io.t; io.log(`Estágio ${i + 1} ${on ? "LIGADO" : "DESLIGADO"} · FP antes ${fmt(s.fp)} ${s.phi >= 0 ? "ind" : "cap"}`, on ? "ok" : "info"); };
+    const antes = s.alarme;
+    if (!io.chave("auto")) { s.lig.forEach((on, i) => on && man(i, false)); s.alarme = false; }
+    else if (io.t - s.dec >= TDEC) {
+      const ind = s.phi > 0;
+      if (ind && s.fp < 0.92) {
+        let m = -1;
+        for (let i = 0; i < 3; i++) if (!s.lig[i] && io.t - s.mud[i] >= TDES && (m < 0 || s.mud[i] < s.mud[m])) m = i;
+        if (m >= 0) { man(m, true); s.dec = io.t; }
+        s.alarme = n() === 3;
+      } else if (!ind && s.fp < 0.95) {
+        let m = -1;
+        for (let i = 0; i < 3; i++) if (s.lig[i] && (m < 0 || s.mud[i] < s.mud[m])) m = i;
+        if (m >= 0) { man(m, false); s.dec = io.t; }
+        s.alarme = false;
+      } else s.alarme = false;
+    }
+    if (s.alarme && !antes) { io.bip(900, 400); io.log("ALARME: FP baixo com todos os estágios ligados", "critico"); }
+    s.carregando = s.lig.map((on, i) => !on && io.t - s.mud[i] < TDES);
+  },
+  saida(s, io) {
+    const ok = s.phi > 0 ? s.fp >= 0.92 : s.fp >= 0.95, n = s.lig.filter(Boolean).length;
+    return {
+      leds: { fpok: ok, alarme: s.alarme },
+      lcd: [`FP ${s.fp.toFixed(2)} ${s.phi >= 0 ? "ind" : "cap"} E:${n}`, `P${String(Math.round(io.ctl.p)).padStart(4)}W Q${String(Math.round(s.qnet)).padStart(5)}var`],
+      capacitores: s.lig, descarga: s.carregando,
+      pilula: s.alarme ? ["ALARME FP", "critico"] : ok ? [`FP ${fmt(s.fp)} OK`, "ok"] : [`FP ${fmt(s.fp)} ${s.phi >= 0 ? "IND" : "CAP"}`, "alerta"],
+      leituras: [["FP", `${fmt(s.fp, 3)} ${s.phi >= 0 ? "ind" : "cap"}`], ["φ", `${fmt(s.phi, 1)}°`], ["Q líquido", `${fmt(s.qnet, 0)} var`], ["Estágios ligados", `${n} de 3`], ["Modo", io.chave("auto") ? "automático" : "banco desligado"]],
+    };
+  },
+},
+// ---------------------------------------------------------------- F
+{
+  id: "F", curto: "Falta de fase", nome: "Relé de falta de fase e temperatura", sub: "Supervisão de 3 fases + sobreaquecimento",
+  desc: "Supervisiona as fases R, S e T e a temperatura do motor. Falta de fase (< 0,70 pu) em 0,5 s, sub/sobretensão (fora de 0,85–1,10 pu) em 2 s, desequilíbrio > 10 % em 3 s e temperatura ≥ 70 °C em 1 s. Na falha o motor é bloqueado e só volta com REARME + PARTIDA.",
+  caixa: [174.8, 124.8, 52.4], lcd: [127, 82],
+  painel: [
+    { t: "led", x: 15, y: 95, rot: "R", cor: COR.verde, id: "r" },
+    { t: "led", x: 30, y: 95, rot: "S", cor: COR.verde, id: "s" },
+    { t: "led", x: 45, y: 95, rot: "T", cor: COR.verde, id: "t" },
+    { t: "led", x: 60, y: 95, rot: "ALARME", cor: COR.vermelho, id: "alarme" },
+    { t: "led", x: 80, y: 95, rot: "MOTOR", cor: COR.ciano, id: "motor" },
+    { t: "botao", x: 20, y: 62, rot: "PARTIDA", cor: "#1f9d4b", id: "partida" },
+    { t: "botao", x: 45, y: 62, rot: "PARADA", cor: "#d42a2a", id: "parada" },
+    { t: "botao", x: 70, y: 62, rot: "REARME", cor: "#2f6fe0", id: "rearme" },
+    { t: "buzzer", x: 100, y: 50 },
+    { t: "borne", x: 15, y: 26, cor: "#7a4a22", id: "R" }, { t: "borne", x: 29, y: 26, cor: "#1b1b1b", id: "S" },
+    { t: "borne", x: 43, y: 26, cor: "#8a8a8a", id: "T" }, { t: "borne", x: 57, y: 26, cor: "#2f6fe0" }, { t: "texto", x: 36, y: 14, rot: "R    S    T    N" },
+    { t: "borne", x: 75, y: 26, cor: "#e8e8e8", id: "n1" }, { t: "borne", x: 89, y: 26, cor: "#e8e8e8", id: "n2" }, { t: "texto", x: 82, y: 14, rot: "NTC" },
+  ],
+  bancada: [{ t: "motor", x: 262, y: 70, fios: ["R", "S", "T"], ntc: ["n1", "n2"], rot: "MOTOR (via contator)" }],
+  controles: [
+    { id: "R", rot: "Fase R", min: 0, max: 1.3, passo: 0.01, valor: 1, un: "pu", d: 2 },
+    { id: "S", rot: "Fase S", min: 0, max: 1.3, passo: 0.01, valor: 1, un: "pu", d: 2 },
+    { id: "T", rot: "Fase T", min: 0, max: 1.3, passo: 0.01, valor: 1, un: "pu", d: 2 },
+    { id: "temp", rot: "Temperatura do motor (NTC)", min: 15, max: 110, passo: 0.5, valor: 30, un: "°C", d: 1 },
+  ],
+  rapidos: [["Equilibrado 1,0 pu", { R: 1, S: 1, T: 1 }], ["Falta da fase R", { R: 0 }], ["R em 0,80 pu", { R: 0.8, S: 1, T: 1 }], ["Desequilíbrio 13 %", { R: 1.08, S: 1.08, T: 0.88 }], ["Motor a 75 °C", { temp: 75 }], ["Esfriar para 30 °C", { temp: 30 }]],
+  roteiro: ["Tudo em 1,0 pu e 30 °C: PARTIDA liga o motor", "Falta da fase R: bloqueia em 0,5 s", "R = 0,80 pu: SUBTENSÃO em 2 s", "R = S = 1,08 e T = 0,88: DESEQUILÍBRIO (13 %) em 3 s", "75 °C: SOBRETEMP; rearme negado até < 60 °C", "Rearme com a falha corrigida: libera, mas o motor continua parado"],
+  criar: () => ({ falha: "OK", motor: false, desde: {}, deseq: 0, vel: 0, aviso: "" }),
+  passo(s, dt, io) {
+    const pu = ["R", "S", "T"].map((k) => io.ctl[k]), temp = io.ctl.temp;
+    const med = (pu[0] + pu[1] + pu[2]) / 3;
+    s.deseq = med > 0.05 ? Math.max(...pu.map((v) => Math.abs(v - med))) / med : 0;
+    const pers = (tipo, cond, atraso) => { if (!cond) { delete s.desde[tipo]; return false; } if (!(tipo in s.desde)) s.desde[tipo] = io.t; return io.t - s.desde[tipo] >= atraso; };
+    let falta = false, sub = false, sobre = false, fase = -1;
+    pu.forEach((v, i) => { if (v < 0.7) { falta = true; fase = i; } else if (v < 0.85) { sub = true; if (fase < 0) fase = i; } else if (v > 1.1) { sobre = true; if (fase < 0) fase = i; } });
+    let f = "OK";
+    if (pers("FALTA FASE", falta, 0.5)) f = "FALTA FASE";
+    else if (pers("SOBRETEMP", temp >= 70, 1)) f = "SOBRETEMP";
+    else if (pers("DESEQUILIBRIO", !falta && s.deseq > 0.1, 3)) f = "DESEQUILIBRIO";
+    else if (pers("SUBTENSAO", sub, 2)) f = "SUBTENSAO";
+    else if (pers("SOBRETENSAO", sobre, 2)) f = "SOBRETENSAO";
+    const normais = () => pu.every((v) => v >= 0.85 && v <= 1.1) && s.deseq <= 0.1 && temp < (s.falha === "SOBRETEMP" ? 60 : 70);
+    if (f !== "OK" && s.falha === "OK") {
+      s.falha = f; s.motor = false;
+      io.log(`BLOQUEIO: ${f}${fase >= 0 && f !== "SOBRETEMP" ? " · fase " + "RST"[fase] : ""}${f === "DESEQUILIBRIO" ? ` (${fmt(s.deseq * 100, 1)} %)` : ""}`, "critico");
+      io.bip(1500, 800);
+    }
+    if (io.borda("parada") && s.motor) { s.motor = false; io.log("Motor parado", "info"); }
+    if (io.borda("partida")) {
+      if (s.falha === "OK" && normais()) { if (!s.motor) io.log("Motor em funcionamento", "ok"); s.motor = true; }
+      else { io.log("Partida bloqueada", "alerta"); io.bip(400, 200); }
+    }
+    if (io.borda("rearme") && s.falha !== "OK") {
+      if (normais()) { io.log(`Rearmado (${s.falha} corrigida) · aperte PARTIDA para religar`, "ok"); s.falha = "OK"; }
+      else { io.log(`Rearme negado: condição anormal${s.falha === "SOBRETEMP" ? " (esfriar abaixo de 60 °C)" : ""}`, "alerta"); io.bip(400, 200); }
+    }
+    s.normal = normais(); s.pu = pu; s.temp = temp;
+    s.vel += ((s.motor ? 1 : 0) - s.vel) * Math.min(1, dt * 1.5);
+  },
+  saida(s, io) {
+    const okf = (v) => v >= 0.85 && v <= 1.1, p = (v) => String(Math.round(v * 100)).padStart(3);
+    // o que ainda impede o rearme (mesma regra do firmware)
+    let motivo = "", motivoLongo = "";
+    for (let f = 0; f < 3 && !motivo; f++) {
+      if (s.pu[f] < 0.85) { motivo = `FASE ${"RST"[f]} BAIXA`; motivoLongo = `a fase ${"RST"[f]} está em ${fmt(s.pu[f])} pu (normal 0,85 a 1,10): suba a fase ${"RST"[f]}`; }
+      else if (s.pu[f] > 1.1) { motivo = `FASE ${"RST"[f]} ALTA`; motivoLongo = `a fase ${"RST"[f]} está em ${fmt(s.pu[f])} pu (normal 0,85 a 1,10): baixe a fase ${"RST"[f]}`; }
+    }
+    if (!motivo && s.deseq > 0.1) { motivo = `DESEQ ${Math.round(s.deseq * 100)}% >10%`; motivoLongo = `o desequilíbrio está em ${fmt(s.deseq * 100, 1)} % (máximo 10 %): iguale as fases`; }
+    const limT = s.falha === "SOBRETEMP" ? 60 : 70;
+    if (!motivo && s.temp >= limT) { motivo = `ESFRIAR <${limT}C`; motivoLongo = `o motor está a ${fmt(s.temp, 1)} °C: esfrie abaixo de ${limT} °C`; }
+    const nomeFalha = { "FALTA FASE": "falta de fase", SUBTENSAO: "subtensão", SOBRETENSAO: "sobretensão", DESEQUILIBRIO: "desequilíbrio", SOBRETEMP: "sobretemperatura" }[s.falha] || s.falha;
+    const l2falha = Math.floor(io.t / 1.5) % 2 === 0 ? s.falha : (motivo || "APERTE REARME");
+    const passo = s.falha === "OK" ? null : motivo ? `Bloqueado por ${nomeFalha}. Agora ${motivoLongo}. Depois aperte REARME e PARTIDA.` : `Bloqueado por ${nomeFalha}. A condição já está normal: aperte REARME e depois PARTIDA (o motor não religa sozinho).`;
+    return {
+      leds: { r: okf(s.pu[0]), s: okf(s.pu[1]), t: okf(s.pu[2]), alarme: s.falha !== "OK" || (!s.normal && Math.floor(io.t * 3.3) % 2 === 0), motor: s.motor },
+      passo,
+      lcd: [`R${p(s.pu[0])} S${p(s.pu[1])} T${p(s.pu[2])}%`, s.falha !== "OK" ? l2falha : `${String(Math.round(s.temp)).padStart(3)}C D${String(Math.round(s.deseq * 100)).padStart(2)}% ${s.motor ? "LIGADO" : "PRONTO"}`],
+      motor: s.vel,
+      pilula: s.falha !== "OK" ? [s.falha, "critico"] : !s.normal ? ["CONDIÇÃO ANORMAL", "alerta"] : s.motor ? ["MOTOR LIGADO", "ok"] : ["PRONTO", "ok"],
+      leituras: [["R / S / T", `${fmt(s.pu[0])} / ${fmt(s.pu[1])} / ${fmt(s.pu[2])} pu`], ["Desequilíbrio", `${fmt(s.deseq * 100, 1)} %`], ["Temperatura", `${fmt(s.temp, 1)} °C`], ["Falha travada", s.falha], ["Motor", s.motor ? "ligado" : "parado"]],
+    };
+  },
+},
+];
+
+// ============================================================================
+// Interior de cada protótipo: módulos (posições do OpenSCAD, mm a partir do
+// canto interno da base) e pinos do Arduino ligados a cada componente.
+// [pino, destino, tipo, nível, nome]  tipo: in | inNF | out | pwm | an | i2c | zc
+// ============================================================================
+const PISCA_I2C = () => (Math.floor(performance.now() / 110) % 2 ? 0.9 : 0.25);
+const INTERIOR = {
+  A: { modulos: [["rele", 95, 8, "Relé da carga"], ["acs712", 95, 40, "ACS712"]],
+    pinos: [["D2", "manopla:manopla", "in", (s) => (performance.now() < (s.pulsoAte || 0) ? 1 : 0), "Alavanca (físico: REARME)"], ["D4", "chave:curva", "in", "ch:curva", "Chave CURVA"], ["A0", "mod:1", "an", (s) => s.I / 5, "ACS712 OUT"],
+      ["D6", "buzzer", "out", "buz", "Buzzer"], ["D7", "mod:0", "out", (s) => (s.estado === "FECHADO" ? 1 : 0), "Relé IN"],
+      ["D8", "led:ok", "out", "led:ok", "LED FECHADO"], ["D9", "led:term", "out", "led:term", "LED TÉRMICO"], ["D10", "led:mag", "out", "led:mag", "LED CURTO"],
+      ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+  B: { modulos: [["l298n", 95, 8, "Ponte H L298N"]],
+    pinos: [["D2", "botao:h", "in", "seg:h", "LIGA H"], ["D3", "botao:a", "in", "seg:a", "LIGA A"], ["D4", "botao:d", "in", "seg:d", "DESLIGA"], ["D5", "emergencia:emerg", "inNF", "ch:emerg", "EMERGÊNCIA"],
+      ["D6", "fimcurso:fch", "in", "ch:fch", "Fim de curso H"], ["D7", "fimcurso:fca", "in", "ch:fca", "Fim de curso A"], ["A1", "pot:vel", "an", () => sim.ctl.vel, "Potenciômetro"],
+      ["D8", "mod:0", "out", (s) => (s.sentido === 1 ? 1 : 0), "L298N IN1"], ["D9", "mod:0", "pwm", (s) => s.pwm / 255, "L298N ENA"], ["D10", "mod:0", "out", (s) => (s.sentido === -1 ? 1 : 0), "L298N IN2"],
+      ["D11", "led:h", "out", "led:h", "LED HORÁRIO"], ["D12", "led:a", "out", "led:a", "LED ANTI"], ["D13", "led:f", "out", "led:f", "LED FALHA"], ["A0", "buzzer", "out", "buz", "Buzzer"],
+      ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+  C: { modulos: [["acs712", 95, 8, "ACS712"], ["sensor_v", 95, 28, "Sensor de tensão"]],
+    pinos: [["D2", "botao:pag", "in", "seg:pag", "Botão PÁGINA"], ["D3", "botao:zerar", "in", "seg:zerar", "Botão ZERAR"], ["A0", "mod:1", "an", (s) => s.V / 25, "Sensor V (S)"],
+      ["A1", "mod:0", "an", (s) => s.I / 5, "ACS712 OUT"], ["D8", "led:pulso", "out", "led:pulso", "LED 1 Wh"], ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+  D: { modulos: [["rele", 95, 8, "Relé da carga"], ["acs712", 95, 40, "ACS712 ida"], ["acs712", 130, 40, "ACS712 retorno"]],
+    pinos: [["D2", "botao:rearme", "in", "seg:rearme", "Botão REARME"], ["D3", "botao:teste", "in", "seg:teste", "Botão TESTE"], ["A0", "mod:1", "an", (s) => s.ida / 2, "ACS ida"],
+      ["A1", "mod:2", "an", (s) => s.ret / 2, "ACS retorno"], ["D6", "buzzer", "out", "buz", "Buzzer"], ["D7", "mod:0", "out", (s) => (s.estado === "ARMADO" ? 1 : 0), "Relé IN"],
+      ["D8", "led:ok", "out", "led:ok", "LED ARMADO"], ["D9", "led:trip", "out", "led:trip", "LED DISPARO"], ["D10", "led:alerta", "out", "led:alerta", "LED 50%"],
+      ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+  E: { modulos: [["rele4", 95, 6, "Relés K1-K3"], ["lm393", 10, 75, "LM393 ZC tensão"], ["lm393", 50, 75, "LM393 ZC corrente"]],
+    pinos: [["D2", "mod:1", "zc", () => 0.6, "ZC tensão (INT0)"], ["D3", "mod:2", "zc", () => 0.6, "ZC corrente (INT1)"], ["D4", "chave:auto", "in", "ch:auto", "Chave AUTO"],
+      ["D6", "buzzer", "out", "buz", "Buzzer"], ["D7", "mod:0", "out", (s) => (s.lig[0] ? 1 : 0), "Relé K1"], ["D8", "mod:0", "out", (s) => (s.lig[1] ? 1 : 0), "Relé K2"],
+      ["D9", "mod:0", "out", (s) => (s.lig[2] ? 1 : 0), "Relé K3"], ["D10", "led:fpok", "out", "led:fpok", "LED FP OK"], ["D11", "led:alarme", "out", "led:alarme", "LED ALARME"],
+      ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+  F: { modulos: [["rele", 95, 8, "Relé do contator"], ["placa", 95, 40, "Condicionamento R S T + NTC"]],
+    pinos: [["A0", "mod:1", "an", (s) => (s.pu ? s.pu[0] / 1.3 : 0), "Fase R"], ["A1", "mod:1", "an", (s) => (s.pu ? s.pu[1] / 1.3 : 0), "Fase S"], ["A2", "mod:1", "an", (s) => (s.pu ? s.pu[2] / 1.3 : 0), "Fase T"],
+      ["A3", "mod:1", "an", (s) => clamp(1 - ((s.temp ?? 25) - 15) / 100, 0, 1), "NTC"], ["D2", "botao:partida", "in", "seg:partida", "PARTIDA"], ["D3", "botao:parada", "in", "seg:parada", "PARADA"],
+      ["D4", "botao:rearme", "in", "seg:rearme", "REARME"], ["D6", "buzzer", "out", "buz", "Buzzer"], ["D7", "mod:0", "out", (s) => (s.motor ? 1 : 0), "Relé IN"],
+      ["D8", "led:r", "out", "led:r", "LED R"], ["D9", "led:s", "out", "led:s", "LED S"], ["D10", "led:t", "out", "led:t", "LED T"], ["D11", "led:alarme", "out", "led:alarme", "LED ALARME"],
+      ["D12", "led:motor", "out", "led:motor", "LED MOTOR"], ["A4", "lcd", "i2c", PISCA_I2C, "LCD SDA"], ["A5", "lcd", "i2c", PISCA_I2C, "LCD SCL"]] },
+};
+const COR_PINO = { in: 0x2fc6f6, inNF: 0xff4f3f, out: 0xffb020, pwm: 0xff7a2f, an: 0xc27cff, i2c: 0x5aa9ff, zc: 0x3ccf6e };
+// posição dos pinos na placa do Uno (mm; origem no canto do conector USB)
+function posPinoUno(p) {
+  if (p[0] === "A") return [50.9 + (+p.slice(1)) * 2.54, 1.3];
+  const n = +p.slice(1);
+  return n <= 7 ? [65.3 - n * 2.54, 52] : [45.0 - (n - 8) * 2.54, 52];
+}
+const PEGADA = { rele: [50, 26], rele4: [75, 55], acs712: [31, 13], l298n: [43, 43], sensor_v: [28, 13], lm393: [32, 14], placa: [50, 35] };
+
+function montarInterior(tema, W, D) {
+  const def = INTERIOR[tema.id]; if (!def) return;
+  const L = (x, y, z) => new THREE.Vector3((x - W / 2) * MM, z * MM, -(y - D / 2) * MM); // coordenadas da caixa em mm
+  // Arduino Uno: 10 mm do canto interno, sobre espaçadores de 6 mm
+  const ox = 12.4, oy = 12.4, zp = 8.4;
+  const uno = new THREE.Group(); grupo.add(uno);
+  const pcb = malha(new THREE.BoxGeometry(68.6 * MM, 1.6 * MM, 53.3 * MM), mat(0x1b6fa8, { roughness: 0.5 }));
+  pcb.position.copy(L(ox + 34.3, oy + 26.65, zp + 0.8)); uno.add(pcb);
+  const peca = (w, d, h, cor, x, y, extra) => { const m2 = malha(new THREE.BoxGeometry(w * MM, h * MM, d * MM), mat(cor, extra)); m2.position.copy(L(ox + x, oy + y, zp + 1.6 + h / 2)); uno.add(m2); };
+  peca(16, 12, 11, 0xc9ced2, 1.8, 38.1, { metalness: 0.8, roughness: 0.3 });   // USB-B
+  peca(13.4, 9, 11, 0x1a1a1a, 4.9, 7.6);                                        // jack
+  peca(38, 2.5, 8.5, 0x161616, 46.9, 52);                                       // header digital
+  peca(40, 2.5, 8.5, 0x161616, 46.6, 1.3);                                      // header analógico/alimentação
+  peca(35, 9, 3.5, 0x262626, 51.5, 12.5);                                       // ATmega328P
+  [[13.97, 2.54], [15.24, 50.8], [66.04, 7.62], [66.04, 35.56]].forEach(([x, y]) => { const c = malha(new THREE.CylinderGeometry(1.8 * MM, 1.8 * MM, 6 * MM, 10), mat(0xd9c27a, { metalness: 0.8 })); c.position.copy(L(ox + x, oy + y, 5.4)); uno.add(c); });
+  const nome = texturaRotulo("ARDUINO UNO", 44, "#e8f1ff", 0.045); nome.position.copy(L(ox + 30, oy + 30, zp + 1.7)); uno.add(nome);
+  // módulos
+  def.modulos.forEach(([tipo, mx, my, rot], i) => {
+    const [pw, pd] = PEGADA[tipo], x0 = 2.4 + mx, y0 = 2.4 + my, z0 = 6.4;
+    const g2 = new THREE.Group(); grupo.add(g2);
+    const corP = tipo === "l298n" ? 0xb22222 : (tipo === "rele" || tipo === "rele4") ? 0x1d4f91 : 0x1f7a3a;
+    const base = malha(new THREE.BoxGeometry(pw * MM, 1.6 * MM, pd * MM), mat(corP)); base.position.copy(L(x0 + pw / 2, y0 + pd / 2, z0 + 0.8)); g2.add(base);
+    const bloco = (w, d, h, cor, x, y) => { const m2 = malha(new THREE.BoxGeometry(w * MM, h * MM, d * MM), mat(cor)); m2.position.copy(L(x0 + x, y0 + y, z0 + 1.6 + h / 2)); g2.add(m2); };
+    if (tipo === "rele") { bloco(19, 15.5, 15.5, 0x2b5cad, 21.5, 12.75); bloco(10, 20, 10, 0x1a5fb4, 43, 13); }
+    else if (tipo === "rele4") for (let k = 0; k < 4; k++) { bloco(15.5, 19, 15.5, 0x2b5cad, 11.75 + k * 18, 27.5); bloco(15, 10, 10, 0x1a5fb4, 11.5 + k * 18, 47); }
+    else if (tipo === "l298n") { bloco(23, 15, 25, 0x111111, 21.5, 19.5); bloco(39, 8, 10, 0x1a5fb4, 21.5, 6); }
+    else if (tipo === "acs712" || tipo === "sensor_v") { bloco(8, 13, 10, 0x1a5fb4, 4, 6.5); if (tipo === "acs712") bloco(5, 5, 1.6, 0x111111, 14.5, 6.5); }
+    else if (tipo === "lm393") { bloco(6, 5, 1.6, 0x111111, 15, 7); bloco(7, 7, 5, 0x4472c4, 25.5, 7); }
+    else { bloco(12, 8, 2, 0x111111, 16, 14); bloco(10, 10, 8, 0x333333, 36, 12); }
+    const r2 = texturaRotulo(rot, 44, "#ffffff", 0.04); r2.position.copy(L(x0 + pw / 2, y0 - 4, z0 + 2)); g2.add(r2);
+    ancora["mod:" + i] = { local: L(x0 + pw / 2, y0 + pd / 2, z0 + 14), naTampa: false };
+  });
+  // pinos: marcador dourado, rótulo e fio até o componente
+  def.pinos.forEach(([pino, alvo, tipo, nivel, nomeP]) => {
+    const [bx, by] = posPinoUno(pino), topoPino = L(ox + bx, oy + by, zp + 1.6 + 8.5);
+    const cor = COR_PINO[tipo];
+    const marcador = new THREE.Mesh(new THREE.BoxGeometry(1.8 * MM, 1.2 * MM, 1.8 * MM), new THREE.MeshStandardMaterial({ color: 0xd8b04a, emissive: cor, emissiveIntensity: 0, metalness: 0.7, roughness: 0.3 }));
+    marcador.position.copy(topoPino).add(new THREE.Vector3(0, 0.6 * MM, 0)); uno.add(marcador);
+    const rot = texturaRotulo(pino, 44, "#ffffff", 0.03);
+    rot.position.copy(L(ox + bx, oy + (by > 26 ? by - 6 : by + 6), zp + 1.7)); uno.add(rot);
+    const fm = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.15, roughness: 0.5 });
+    const f = { tipo: "int", ini: topoPino.clone(), alvo, mat: fm, malha: null };
+    fiosDin.push(f); construirFio(f);
+    pinosVivos.push({ pino, tipo, nivel, nome: nomeP, fm, marcador, fio: f });
+  });
+}
+
+function nivelPino(n, s, o) {
+  if (typeof n === "function") return clamp(+n(s, o) || 0, 0, 1);
+  const [k, id] = n.split(":");
+  if (k === "seg") return sim.segurando[id] ? 1 : 0;
+  if (k === "ch") return sim.chaves[id] ? 1 : 0;
+  if (k === "led") return o.leds && o.leds[id] ? 1 : 0;
+  if (n === "buz") return buzzerObj && performance.now() < buzzerObj.ate ? 1 : 0;
+  return 0;
+}
+function textoPino(tipo, v) {
+  if (tipo === "an") return `${Math.round(v * 1023)} (${fmt(v * 5, 2)} V)`;
+  if (tipo === "pwm") return v > 0 ? `PWM ${Math.round(v * 100)} %` : "LOW";
+  if (tipo === "i2c") return "dados I2C";
+  if (tipo === "zc") return "pulsos 60 Hz";
+  if (tipo === "in") return v > 0.5 ? "LOW · acionado" : "HIGH · solto";   // INPUT_PULLUP
+  if (tipo === "inNF") return v > 0.5 ? "HIGH · acionado" : "LOW · normal";
+  return v > 0.5 ? "HIGH" : "LOW";
+}
+
+// ============================================================================
+// Áudio (buzzer) — só depois de um toque do usuário
+// ============================================================================
+const audio = { ctx: null, ligado: false };
+function bip(freq = 1000, ms = 200, atraso = 0) {
+  if (!audio.ligado || !audio.ctx) return;
+  const c = audio.ctx, o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + atraso / 1000;
+  o.type = "square"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.08, t0 + 0.01);
+  g.gain.setValueAtTime(0.08, t0 + ms / 1000); g.gain.exponentialRampToValueAtTime(0.0001, t0 + ms / 1000 + 0.03);
+  o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + ms / 1000 + 0.05);
+}
+$("btn-som").addEventListener("click", () => {
+  try { audio.ctx = audio.ctx || new (window.AudioContext || window.webkitAudioContext)(); audio.ctx.resume(); } catch (e) { return; }
+  audio.ligado = !audio.ligado;
+  $("btn-som").setAttribute("aria-pressed", String(audio.ligado));
+  $("btn-som").textContent = audio.ligado ? "🔊" : "🔈";
+  if (audio.ligado) bip(1500, 80);
+});
+
+// ============================================================================
+// Cena 3D
+// ============================================================================
+const MM = 0.01; // 1 mm = 0,01 unidade
+const canvas = $("cena"), palco = $("palco");
+let renderer, cena, camera, controles;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) {
+  palco.insertAdjacentHTML("beforeend", '<div class="erro3d">Este navegador não conseguiu iniciar o 3D (WebGL). Os controles ao lado continuam funcionando.</div>');
+}
+const temGL = !!renderer;
+if (temGL) {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  cena = new THREE.Scene();
+  cena.fog = new THREE.Fog(0x0e1416, 6, 14);
+  camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+  cena.add(new THREE.HemisphereLight(0xdfeaf0, 0x1a2326, 0.75));
+  const sol = new THREE.DirectionalLight(0xffffff, 0.95);
+  sol.position.set(-2.5, 4.5, 3); sol.castShadow = true;
+  sol.shadow.mapSize.set(1024, 1024);
+  Object.assign(sol.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 12 });
+  cena.add(sol);
+  // manta antiestática da bancada (azul com grade)
+  const cm = document.createElement("canvas"); cm.width = cm.height = 512;
+  const gx = cm.getContext("2d");
+  gx.fillStyle = "#24424e"; gx.fillRect(0, 0, 512, 512);
+  gx.strokeStyle = "rgba(170,210,225,.16)"; gx.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) { gx.beginPath(); gx.moveTo(i, 0); gx.lineTo(i, 512); gx.stroke(); gx.beginPath(); gx.moveTo(0, i); gx.lineTo(512, i); gx.stroke(); }
+  const tm = new THREE.CanvasTexture(cm); tm.wrapS = tm.wrapT = THREE.RepeatWrapping; tm.repeat.set(9, 9); tm.encoding = THREE.sRGBEncoding;
+  tm.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const manta = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshStandardMaterial({ map: tm, roughness: 0.92 }));
+  manta.rotation.x = -Math.PI / 2; manta.receiveShadow = true; cena.add(manta);
+}
+
+// textura de brilho para LEDs e lâmpada
+const texBrilho = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  return temGL ? new THREE.CanvasTexture(c) : null;
+})();
+
+function retArredondado(w, d, r) {
+  const s = new THREE.Shape();
+  s.moveTo(r, 0); s.lineTo(w - r, 0); s.quadraticCurveTo(w, 0, w, r); s.lineTo(w, d - r); s.quadraticCurveTo(w, d, w - r, d);
+  s.lineTo(r, d); s.quadraticCurveTo(0, d, 0, d - r); s.lineTo(0, r); s.quadraticCurveTo(0, 0, r, 0);
+  return s;
+}
+const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.55, metalness: 0.05 }, extra));
+function malha(geo, m, sombra = true) { const x = new THREE.Mesh(geo, m); x.castShadow = sombra; x.receiveShadow = true; return x; }
+
+function texturaRotulo(txt, px = 44, cor = "#dfe8ec", alt = 0.09) {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  g.font = `600 ${px}px "IBM Plex Sans Condensed", sans-serif`;
+  c.width = Math.ceil(g.measureText(txt).width) + 24; c.height = px + 20;
+  g.font = `600 ${px}px "IBM Plex Sans Condensed", sans-serif`; g.fillStyle = cor; g.textBaseline = "middle"; g.fillText(txt, 12, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(c.width / c.height * alt, alt), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
+
+// ============================================================================
+// Montagem do protótipo atual
+// ============================================================================
+let atual = null;        // tema
+let grupo = null;        // THREE.Group do protótipo
+let elems = {};          // id -> {tipo, malha, ...} interativos e saídas
+let alvos = [];          // malhas tocáveis (raycast)
+let lcdObj = null, lampadaObj = null, motorObj = null, fugaObj = null, capsObj = [], buzzerObj = null;
+let pos = {};            // id do borne -> Vector3 (topo)
+let geo = { topo: 0, frente: 0 };
+let tampaG = null, corpoCaixa = null;                       // tampa + tudo que está nela (move ao abrir)
+let paiAlvo = null;                      // onde registrar() pendura o alvo de toque
+let ancora = {};                         // destino dos fios internos: {local, naTampa}
+let fiosDin = [];                        // fios refeitos quando a tampa se move
+let pinosVivos = [];                     // fios Arduino -> componente com nível ao vivo
+let aberto = false;
+const tampaAlvo = { x: 0, y: 0, z: 0 };
+
+function montar(tema) {
+  if (!temGL) return;
+  if (grupo) { cena.remove(grupo); grupo.traverse((o) => { o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.map && m.map.dispose(); m.dispose(); }); }); }
+  grupo = new THREE.Group(); cena.add(grupo);
+  elems = {}; alvos = []; pos = {}; capsObj = []; lcdObj = lampadaObj = motorObj = fugaObj = buzzerObj = null;
+  const [W, D, H] = tema.caixa, T = 3, topo = (H + T) * MM;
+  const P = (x, y) => new THREE.Vector3((x - W / 2) * MM, topo, -(y - D / 2) * MM);
+  geo = { topo, frente: D / 2 * MM };
+
+  // corpo da caixa
+  const forma = retArredondado(W * MM, D * MM, 3 * MM);
+  // caixa oca: paredes de 2,4 mm + fundo (dá para ver por dentro com a tampa aberta)
+  const fParede = retArredondado(W * MM, D * MM, 3 * MM), e2 = 2.4 * MM, furo = new THREE.Path();
+  furo.moveTo(e2, e2); furo.lineTo(W * MM - e2, e2); furo.lineTo(W * MM - e2, D * MM - e2); furo.lineTo(e2, D * MM - e2); furo.lineTo(e2, e2);
+  fParede.holes.push(furo);
+  const gParede = new THREE.ExtrudeGeometry(fParede, { depth: H * MM, bevelEnabled: false, curveSegments: 6 });
+  gParede.rotateX(-Math.PI / 2); gParede.translate(-W / 2 * MM, 0, D / 2 * MM);
+  corpoCaixa = malha(gParede, mat(0xd6dadc, { roughness: 0.7, side: THREE.DoubleSide })); grupo.add(corpoCaixa);
+  const gFundo = new THREE.ExtrudeGeometry(forma, { depth: e2, bevelEnabled: false, curveSegments: 6 });
+  gFundo.rotateX(-Math.PI / 2); gFundo.translate(-W / 2 * MM, 0, D / 2 * MM);
+  grupo.add(malha(gFundo, mat(0xc9ced1, { roughness: 0.8 })));
+  tampaG = new THREE.Group(); grupo.add(tampaG); paiAlvo = tampaG; ancora = {}; fiosDin = []; pinosVivos = [];
+  const debaixo = (x, y) => new THREE.Vector3((x - W / 2) * MM, H * MM, -(y - D / 2) * MM); // face de baixo da tampa
+  // tampa com legendas desenhadas em textura
+  const ppm = 7, cv = document.createElement("canvas"); cv.width = Math.round(W * ppm); cv.height = Math.round(D * ppm);
+  const g = cv.getContext("2d");
+  g.fillStyle = "#c3cdd5"; g.fillRect(0, 0, cv.width, cv.height);
+  const cx = (x) => x * ppm, cy = (y) => (D - y) * ppm;
+  g.fillStyle = "#2d3a42"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `700 ${5 * ppm}px "IBM Plex Sans Condensed", sans-serif`; g.fillText(tema.nome.toUpperCase(), cx(W / 2), cy(D - 9));
+  g.font = `500 ${2.8 * ppm}px "IBM Plex Sans Condensed", sans-serif`; g.fillStyle = "#56656e";
+  g.fillText("Protótipo didático · extrabaixa tensão · UNISUL A3", cx(W / 2), cy(6));
+  const desloc = { manopla: 21, botao: 12, emergencia: 26, pot: 13, led: 8, chave: 9, borne: 10, buzzer: 11, texto: 0 };
+  g.fillStyle = "#26323a"; g.font = `600 ${3.2 * ppm}px "IBM Plex Sans Condensed", sans-serif`;
+  tema.painel.forEach((e) => { if (e.rot) g.fillText(e.rot, cx(e.x), cy(e.y - (desloc[e.t] ?? 0))); });
+  // furos (sombra) para dar profundidade
+  g.fillStyle = "rgba(20,28,32,.55)";
+  tema.painel.forEach((e) => { if (e.t === "manopla") { g.fillRect(cx(e.x - 10), cy(e.y + 15), 20 * ppm, 30 * ppm); g.save(); g.fillStyle = "#1f9d4b"; g.font = `700 ${3 * ppm}px "IBM Plex Sans Condensed", sans-serif`; g.fillText("I · LIGA", cx(e.x), cy(e.y + 19)); g.fillStyle = "#b8231b"; g.fillText("O · DESLIGA", cx(e.x), cy(e.y - 19)); g.restore(); } });
+  tema.painel.forEach((e) => { const r = { botao: 7.6, emergencia: 12, led: 5, pot: 9, chave: 5, borne: 5.6, buzzer: 7 }[e.t]; if (r) { g.beginPath(); g.arc(cx(e.x), cy(e.y), r * ppm, 0, 7); g.fill(); } });
+  [[6.4, 6.4], [W - 6.4, 6.4], [6.4, D - 6.4], [W - 6.4, D - 6.4]].forEach(([x, y]) => { g.beginPath(); g.arc(cx(x), cy(y), 3 * ppm, 0, 7); g.fillStyle = "#9aa6ae"; g.fill(); g.beginPath(); g.arc(cx(x), cy(y), 1.4 * ppm, 0, 7); g.fillStyle = "#4c5960"; g.fill(); });
+  const tt = new THREE.CanvasTexture(cv); tt.encoding = THREE.sRGBEncoding; tt.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tt.repeat.set(1 / (W * MM), 1 / (D * MM));
+  const gTampa = new THREE.ExtrudeGeometry(forma, { depth: T * MM, bevelEnabled: false, curveSegments: 6 });
+  gTampa.rotateX(-Math.PI / 2); gTampa.translate(-W / 2 * MM, H * MM, D / 2 * MM);
+  tampaG.add(malha(gTampa, [new THREE.MeshStandardMaterial({ map: tt, roughness: 0.6 }), mat(0xb9c4cc)]));
+
+  // LCD
+  const [lx, ly] = tema.lcd, pl = P(lx, ly);
+  const moldura = malha(new THREE.BoxGeometry(73 * MM, 2 * MM, 26 * MM), mat(0x111111, { roughness: 0.4 })); moldura.position.copy(pl).add(new THREE.Vector3(0, 1 * MM, 0)); tampaG.add(moldura);
+  const lc = document.createElement("canvas"); lc.width = 512; lc.height = 150;
+  const lt = new THREE.CanvasTexture(lc); lt.encoding = THREE.sRGBEncoding;
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(64 * MM, 18.5 * MM), new THREE.MeshBasicMaterial({ map: lt }));
+  tela.rotation.x = -Math.PI / 2; tela.position.copy(pl).add(new THREE.Vector3(0, 2.1 * MM, 0)); tampaG.add(tela);
+  lcdObj = { canvas: lc, tex: lt, texto: "" };
+
+  // elementos do painel
+  ancora.lcd = { local: debaixo(lx, ly), naTampa: true };
+  tema.painel.forEach((e) => {
+    const p = P(e.x, e.y);
+    if (e.id || e.t === "buzzer") ancora[e.t === "buzzer" ? "buzzer" : `${e.t}:${e.id}`] = { local: debaixo(e.x, e.y), naTampa: true };
+    if (e.t === "led") {
+      const anel = malha(new THREE.CylinderGeometry(5 * MM, 5 * MM, 1.5 * MM, 20), mat(0xbfc5c9, { metalness: 0.6, roughness: 0.3 })); anel.position.copy(p).add(new THREE.Vector3(0, 0.75 * MM, 0)); tampaG.add(anel);
+      const mm = new THREE.MeshStandardMaterial({ color: e.cor, emissive: e.cor, emissiveIntensity: 0.05, roughness: 0.25, transparent: true, opacity: 0.92 });
+      const cup = malha(new THREE.SphereGeometry(2.8 * MM, 16, 12), mm); cup.position.copy(p).add(new THREE.Vector3(0, 3.6 * MM, 0)); cup.scale.y = 1.5; tampaG.add(cup);
+      const br = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: e.cor, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+      br.scale.set(0.12, 0.12, 1); br.position.copy(cup.position); tampaG.add(br);
+      elems["led:" + e.id] = { mm, br };
+    } else if (e.t === "botao") {
+      const corpo = malha(new THREE.CylinderGeometry(7.5 * MM, 7.5 * MM, 6 * MM, 28), mat(e.cor, { roughness: 0.35 }));
+      corpo.position.copy(p).add(new THREE.Vector3(0, 3 * MM, 0)); tampaG.add(corpo);
+      registrar(e, corpo, { base: corpo.position.y });
+    } else if (e.t === "manopla") {
+      // corpo de disjuntor DIN: caixa branca, janela de sinalização e alavanca preta
+      const corpo = malha(new THREE.BoxGeometry(18 * MM, 7 * MM, 28 * MM), mat(0xf1f2ee, { roughness: 0.55 })); corpo.position.copy(p).add(new THREE.Vector3(0, 3.5 * MM, 0)); tampaG.add(corpo);
+      const fenda = malha(new THREE.BoxGeometry(9 * MM, 0.6 * MM, 15 * MM), mat(0x1b1d1f, { roughness: 0.8 })); fenda.position.copy(p).add(new THREE.Vector3(0, 7.2 * MM, 0)); tampaG.add(fenda);
+      const sm = new THREE.MeshStandardMaterial({ color: 0x1f9d4b, emissive: 0x1f9d4b, emissiveIntensity: 0.25, roughness: 0.4 });
+      const sinal = malha(new THREE.BoxGeometry(6 * MM, 0.6 * MM, 3.4 * MM), sm); sinal.position.copy(p).add(new THREE.Vector3(5.6 * MM, 7.2 * MM, -11 * MM)); tampaG.add(sinal);
+      const piv = new THREE.Group(); piv.position.copy(p).add(new THREE.Vector3(0, 6 * MM, 0)); tampaG.add(piv);
+      const haste = malha(new THREE.BoxGeometry(7.5 * MM, 15 * MM, 4.5 * MM), mat(0x222426, { roughness: 0.45 })); haste.position.y = 7.5 * MM; piv.add(haste);
+      const ponta = malha(new THREE.BoxGeometry(8.5 * MM, 3 * MM, 6 * MM), mat(0x2e3134, { roughness: 0.4 })); ponta.position.y = 15 * MM; piv.add(ponta);
+      registrar(e, haste, { piv, sm, ang: 0.6, raio: 16 });
+    } else if (e.t === "emergencia") {
+      const anel = malha(new THREE.CylinderGeometry(15 * MM, 15 * MM, 2 * MM, 32), mat(0xffd400)); anel.position.copy(p).add(new THREE.Vector3(0, 1 * MM, 0)); tampaG.add(anel);
+      const cog = malha(new THREE.CylinderGeometry(20 * MM, 15 * MM, 12 * MM, 32), mat(0xd61f1f, { roughness: 0.35 })); cog.position.copy(p).add(new THREE.Vector3(0, 8 * MM, 0)); tampaG.add(cog);
+      registrar(e, cog, { base: cog.position.y, raio: 22 });
+    } else if (e.t === "chave") {
+      const porca = malha(new THREE.CylinderGeometry(4.5 * MM, 4.5 * MM, 3 * MM, 6), mat(0xc9ced2, { metalness: 0.8, roughness: 0.25 })); porca.position.copy(p).add(new THREE.Vector3(0, 1.5 * MM, 0)); tampaG.add(porca);
+      const piv = new THREE.Group(); piv.position.copy(p).add(new THREE.Vector3(0, 3 * MM, 0)); tampaG.add(piv);
+      const alav = malha(new THREE.CylinderGeometry(1.4 * MM, 1.8 * MM, 13 * MM, 12), mat(0xe2e6e9, { metalness: 0.85, roughness: 0.2 })); alav.position.y = 6.5 * MM; piv.add(alav);
+      registrar(e, alav, { piv, raio: 12 });
+    } else if (e.t === "pot") {
+      const kn = new THREE.Group(); kn.position.copy(p); tampaG.add(kn);
+      const corpo = malha(new THREE.CylinderGeometry(8 * MM, 8.5 * MM, 15 * MM, 30), mat(0x1d1f21, { roughness: 0.5 })); corpo.position.y = 7.5 * MM; kn.add(corpo);
+      const marca = malha(new THREE.BoxGeometry(1.4 * MM, 0.6 * MM, 6 * MM), mat(0xffffff)); marca.position.set(0, 15.2 * MM, -4.2 * MM); kn.add(marca);
+      registrar(e, corpo, { kn, raio: 14 });
+    } else if (e.t === "borne") {
+      const b = malha(new THREE.CylinderGeometry(5 * MM, 5 * MM, 4 * MM, 20), mat(e.cor, { roughness: 0.4 })); b.position.copy(p).add(new THREE.Vector3(0, 2 * MM, 0)); tampaG.add(b);
+      const c2 = malha(new THREE.CylinderGeometry(3.5 * MM, 3.5 * MM, 4 * MM, 20), mat(e.cor, { roughness: 0.4 })); c2.position.copy(p).add(new THREE.Vector3(0, 6 * MM, 0)); tampaG.add(c2);
+      if (e.id) pos[e.id] = p.clone().add(new THREE.Vector3(0, 8 * MM, 0));
+    } else if (e.t === "buzzer") {
+      const anel = new THREE.Mesh(new THREE.RingGeometry(6 * MM, 7 * MM, 32), new THREE.MeshBasicMaterial({ color: 0xf2b705, transparent: true, opacity: 0, depthWrite: false }));
+      anel.rotation.x = -Math.PI / 2; anel.position.copy(p).add(new THREE.Vector3(0, 0.3 * MM, 0)); tampaG.add(anel);
+      buzzerObj = { anel, ate: 0 };
+    }
+  });
+
+  paiAlvo = grupo;
+  // bancada: cargas e periféricos externos
+  const B = (x, y) => new THREE.Vector3((x - W / 2) * MM + 0.0, 0, -(y - D / 2) * MM);
+  tema.bancada.forEach((b) => {
+    const p = B(b.x, b.y);
+    const rot = texturaRotulo(b.rot || ""); rot.position.copy(p).add(new THREE.Vector3(0, 0.002, 0.33)); if (b.rot) grupo.add(rot);
+    if (b.t === "lampada") {
+      const base = malha(new THREE.CylinderGeometry(0.11, 0.13, 0.06, 28), mat(0x2b2f33)); base.position.copy(p).add(new THREE.Vector3(0, 0.03, 0)); grupo.add(base);
+      const rosca = malha(new THREE.CylinderGeometry(0.055, 0.055, 0.09, 20), mat(0xb8bcc0, { metalness: 0.9, roughness: 0.3 })); rosca.position.copy(p).add(new THREE.Vector3(0, 0.105, 0)); grupo.add(rosca);
+      const vm = new THREE.MeshStandardMaterial({ color: 0x5f6a70, emissive: 0xffc46b, emissiveIntensity: 0, transparent: true, opacity: 0.4, roughness: 0.15 });
+      const bulbo = malha(new THREE.SphereGeometry(0.11, 24, 18), vm, false); bulbo.position.copy(p).add(new THREE.Vector3(0, 0.24, 0)); grupo.add(bulbo);
+      const fil = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 20), new THREE.MeshBasicMaterial({ color: 0x553311 })); fil.position.copy(bulbo.position); grupo.add(fil);
+      const luz = new THREE.PointLight(0xffc46b, 0, 2.5, 2); luz.position.copy(bulbo.position); grupo.add(luz);
+      const br = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: 0xffd38a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+      br.scale.set(0.7, 0.7, 1); br.position.copy(bulbo.position); grupo.add(br);
+      lampadaObj = { vm, luz, br, fil, etiqueta: criarEtiqueta(bulbo.position.clone().add(new THREE.Vector3(0, 0.2, 0))) };
+      registrar({ t: "lampada", id: "cargaOff" }, bulbo, { raio: 17 }); // tocar na lâmpada = interruptor da carga
+      fio(b.fios[0], p.clone().add(new THREE.Vector3(-0.08, 0.02, 0)), 0xc0392b);
+      fio(b.fios[1], p.clone().add(new THREE.Vector3(0.08, 0.02, 0)), 0x222222);
+    } else if (b.t === "motor") {
+      const g2 = new THREE.Group(); g2.position.copy(p); grupo.add(g2);
+      const corpo = malha(new THREE.CylinderGeometry(0.17, 0.17, 0.4, 32), mat(0x6f7b83, { metalness: 0.6, roughness: 0.35 })); corpo.rotation.z = Math.PI / 2; corpo.position.y = 0.21; g2.add(corpo);
+      [-0.2, 0.2].forEach((x) => { const t2 = malha(new THREE.CylinderGeometry(0.175, 0.175, 0.03, 32), mat(0x2b2f33)); t2.rotation.z = Math.PI / 2; t2.position.set(x, 0.21, 0); g2.add(t2); });
+      const pe = malha(new THREE.BoxGeometry(0.36, 0.05, 0.26), mat(0x2b2f33)); pe.position.y = 0.025; g2.add(pe);
+      const eixoG = new THREE.Group(); eixoG.position.set(0.22, 0.21, 0); g2.add(eixoG);
+      const eixo = malha(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 12), mat(0xd0d4d7, { metalness: 0.9, roughness: 0.2 })); eixo.rotation.z = Math.PI / 2; eixo.position.x = 0.07; eixoG.add(eixo);
+      const disco = new THREE.Group(); disco.position.x = 0.15; eixoG.add(disco);
+      const dm = malha(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 36), mat(0xf2b705, { roughness: 0.4 })); dm.rotation.z = Math.PI / 2; disco.add(dm);
+      const faixa = malha(new THREE.BoxGeometry(0.03, 0.22, 0.04), mat(0x1b1b1b)); disco.add(faixa);
+      motorObj = { disco, ang: 0, etiqueta: criarEtiqueta(p.clone().add(new THREE.Vector3(0, 0.55, 0))) };
+      const cores = [0x7a4a22, 0x222222, 0x8a8a8a];
+      b.fios.forEach((id, i) => fio(id, p.clone().add(new THREE.Vector3(-0.1 + i * 0.08, 0.36, 0.05)), b.fios.length === 3 ? cores[i] : (i ? 0x222222 : 0xc0392b)));
+      if (b.ntc) {
+        const sonda = malha(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 10), mat(0x30363a)); sonda.rotation.x = Math.PI / 2; sonda.position.copy(p).add(new THREE.Vector3(0.05, 0.38, -0.05)); grupo.add(sonda);
+        b.ntc.forEach((id) => fio(id, sonda.position.clone(), 0xe8e8e8));
+      }
+    } else if (b.t === "fimcurso") {
+      const corpo = malha(new THREE.BoxGeometry(0.2, 0.1, 0.1), mat(0x1d1f21)); corpo.position.copy(p).add(new THREE.Vector3(0, 0.05, 0)); grupo.add(corpo);
+      const piv = new THREE.Group(); piv.position.copy(p).add(new THREE.Vector3(-0.08, 0.1, 0)); grupo.add(piv);
+      const hast = malha(new THREE.BoxGeometry(0.2, 0.012, 0.04), mat(0xd0d4d7, { metalness: 0.9, roughness: 0.25 })); hast.position.x = 0.1; piv.add(hast);
+      const rolete = malha(new THREE.CylinderGeometry(0.025, 0.025, 0.035, 16), mat(0x2b2f33)); rolete.rotation.x = Math.PI / 2; rolete.position.set(0.2, 0.02, 0); piv.add(rolete);
+      registrar({ t: "fimcurso", id: b.id }, corpo, { piv, raio: 16 });
+      ancora["fimcurso:" + b.id] = { local: corpo.position.clone().add(new THREE.Vector3(0, 0.05, 0)), naTampa: false };
+    } else if (b.t === "resfuga") {
+      const r = malha(new THREE.BoxGeometry(0.3, 0.07, 0.07), mat(0xe9e4d4, { roughness: 0.8 })); r.position.copy(p).add(new THREE.Vector3(0, 0.035, 0)); grupo.add(r);
+      const fm = new THREE.MeshStandardMaterial({ color: 0xff4f3f, emissive: 0xff2a1a, emissiveIntensity: 0 });
+      fio(b.fio, p.clone().add(new THREE.Vector3(-0.15, 0.035, 0)), 0x1e9e46, fm);
+      const terra = malha(new THREE.BoxGeometry(0.12, 0.012, 0.12), mat(0x1e9e46)); terra.position.copy(p).add(new THREE.Vector3(0.3, 0.006, 0)); grupo.add(terra);
+      fugaObj = { fm };
+    } else if (b.t === "bobina") {
+      for (let i = 0; i < 6; i++) { const t2 = malha(new THREE.TorusGeometry(0.1, 0.022, 10, 28), mat(0xb87333, { metalness: 0.7, roughness: 0.35 })); t2.rotation.y = Math.PI / 2; t2.position.copy(p).add(new THREE.Vector3(-0.12 + i * 0.048, 0.13, 0)); grupo.add(t2); }
+      const nucleo = malha(new THREE.BoxGeometry(0.36, 0.06, 0.06), mat(0x4a4f53)); nucleo.position.copy(p).add(new THREE.Vector3(0, 0.13, 0)); grupo.add(nucleo);
+      fio(b.fios[0], p.clone().add(new THREE.Vector3(-0.18, 0.13, 0)), 0xc0392b); fio(b.fios[1], p.clone().add(new THREE.Vector3(0.18, 0.13, 0)), 0x222222);
+    } else if (b.t === "capacitores") {
+      for (let i = 0; i < 3; i++) {
+        const q = p.clone().add(new THREE.Vector3(-0.32 + i * 0.32, 0, 0));
+        const cm2 = new THREE.MeshStandardMaterial({ color: 0x2f5fbf, emissive: 0x5aa9ff, emissiveIntensity: 0, roughness: 0.45 });
+        const cil = malha(new THREE.CylinderGeometry(0.09, 0.09, 0.26, 28), cm2); cil.position.copy(q).add(new THREE.Vector3(0, 0.13, 0)); grupo.add(cil);
+        const tampa = malha(new THREE.CylinderGeometry(0.092, 0.092, 0.02, 28), mat(0xc0c4c8, { metalness: 0.8, roughness: 0.3 })); tampa.position.copy(q).add(new THREE.Vector3(0, 0.27, 0)); grupo.add(tampa);
+        const anel = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.135, 36), new THREE.MeshBasicMaterial({ color: 0x5aa9ff, transparent: true, opacity: 0, depthWrite: false })); anel.rotation.x = -Math.PI / 2; anel.position.copy(q).add(new THREE.Vector3(0, 0.003, 0)); grupo.add(anel);
+        const r2 = texturaRotulo(`C${i + 1} · K${i + 1}`); r2.position.copy(q).add(new THREE.Vector3(0, 0.003, 0.2)); grupo.add(r2);
+        capsObj.push({ cm2, anel });
+      }
+    }
+  });
+  montarInterior(tema, W, D);
+  tampaAlvo.x = 0; tampaAlvo.y = aberto ? 0.42 : 0; tampaAlvo.z = aberto ? -(D * MM + 0.12) : 0;
+  tampaG.position.set(tampaAlvo.x, tampaAlvo.y, tampaAlvo.z);
+  fiosDin.forEach(construirFio);
+}
+
+// etiqueta flutuante com o estado da carga (sempre de frente para a câmera)
+function criarEtiqueta(posicao) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 96;
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  sp.scale.set(0.62, 0.116, 1); sp.position.copy(posicao); sp.renderOrder = 10; grupo.add(sp);
+  return { c, t, texto: "" };
+}
+function escreverEtiqueta(et, texto, ligado) {
+  if (!et || et.texto === texto + ligado) return;
+  et.texto = texto + ligado;
+  const g = et.c.getContext("2d"); g.clearRect(0, 0, 512, 96);
+  g.fillStyle = ligado ? "rgba(242,183,5,.95)" : "rgba(20,28,32,.88)";
+  g.beginPath(); g.roundRect ? g.roundRect(4, 8, 504, 80, 18) : g.rect(4, 8, 504, 80); g.fill();
+  g.strokeStyle = ligado ? "#f2b705" : "#8b9ba1"; g.lineWidth = 3; g.stroke();
+  g.fillStyle = ligado ? "#1a1400" : "#e7edef"; g.font = '600 40px "IBM Plex Sans Condensed", sans-serif';
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(texto, 256, 50);
+  et.t.needsUpdate = true;
+}
+
+function fio(idBorne, destino, cor, material) {
+  if (!pos[idBorne]) return;
+  const f = { tipo: "ext", borne: idBorne, destino: destino.clone(), mat: material || mat(cor, { roughness: 0.5 }), malha: null };
+  fiosDin.push(f); construirFio(f);
+}
+function deslocTampa() { return tampaG ? tampaG.position : new THREE.Vector3(); }
+function construirFio(f) {
+  let curva;
+  if (f.tipo === "ext") curva = curvaExterna(pos[f.borne].clone().add(deslocTampa()), f.destino);
+  else {
+    const an = ancora[f.alvo]; if (!an) return;
+    const fim = an.local.clone(); if (an.naTampa) fim.add(deslocTampa());
+    const ini = f.ini, meio = ini.clone().lerp(fim, 0.5); meio.y = Math.max(ini.y, fim.y) * 0.6 + 0.05 + ini.distanceTo(fim) * 0.12;
+    const quaseFim = fim.clone().add(new THREE.Vector3(0, an.naTampa ? -0.04 : 0.04, 0));
+    curva = new THREE.CatmullRomCurve3([ini, ini.clone().add(new THREE.Vector3(0, 0.03, 0)), meio, quaseFim, fim]);
+  }
+  const geo2 = new THREE.TubeGeometry(curva, f.tipo === "ext" ? 64 : 40, f.tipo === "ext" ? 0.009 : 0.0045, 6, false);
+  if (f.malha) { f.malha.geometry.dispose(); f.malha.geometry = geo2; }
+  else { f.malha = new THREE.Mesh(geo2, f.mat); f.malha.castShadow = f.tipo === "ext"; grupo.add(f.malha); }
+}
+function curvaExterna(a, destino) {
+  if (deslocTampa().length() > 0.01) {     // tampa aberta: fio desce direto da tampa até a carga
+    const m = a.clone().lerp(destino, 0.5); m.y = Math.max(a.y, destino.y) + 0.12;
+    return new THREE.CatmullRomCurve3([a, a.clone().add(new THREE.Vector3(0, 0.06, 0.02)), m, destino.clone().add(new THREE.Vector3(0, 0.06, 0)), destino]);
+  }
+  const zf = geo.frente;
+  const pts = [a, a.clone().add(new THREE.Vector3(0, 0.05, 0.02)), new THREE.Vector3(a.x, geo.topo + 0.03, zf + 0.06),
+    new THREE.Vector3(a.x + 0.05, 0.035, zf + 0.22), new THREE.Vector3((a.x + destino.x) / 2 + 0.2, 0.03, Math.max(zf + 0.25, destino.z + 0.15)),
+    destino.clone().add(new THREE.Vector3(0, 0.06, 0.03)), destino];
+  return new THREE.CatmullRomCurve3(pts);
+}
+
+function registrar(e, m, extra) {
+  const el = Object.assign({ t: e.t, id: e.id, malha: m }, extra);
+  elems[e.t + ":" + e.id] = el;
+  // alvo de toque maior que a peça (dedo no celular)
+  const r = (extra.raio || 11) * MM;
+  const alvo = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  m.getWorldPosition(alvo.position); (paiAlvo || grupo).add(alvo);
+  alvo.userData.el = el; alvos.push(alvo);
+}
+
+// ============================================================================
+// Estado da simulação e entradas
+// ============================================================================
+const sim = { t: 0, escala: 1, estado: null, ctl: {}, chaves: {}, segurando: {}, bordas: new Set(), registro: [], ultimo: null };
+const io = {
+  get t() { return sim.t; }, get ctl() { return sim.ctl; }, get escala() { return sim.escala; },
+  chave: (id) => !!sim.chaves[id],
+  segura: (id) => !!sim.segurando[id],
+  borda: (id) => sim.bordas.has(id),
+  log: (m, nivel = "info") => registrarLog(m, nivel),
+  bip: (f, ms) => { bip(f, ms); if (buzzerObj) buzzerObj.ate = performance.now() + ms; },
+  bipes: (n, f, ms) => { for (let i = 0; i < n; i++) bip(f, ms, i * 150); if (buzzerObj) buzzerObj.ate = performance.now() + n * 150; },
+};
+function registrarLog(m, nivel) {
+  sim.registro.unshift({ t: sim.t, m, nivel });
+  sim.registro.length = Math.min(sim.registro.length, 60);
+  const r = $("registro");
+  r.innerHTML = sim.registro.map((x) => `<div><span class="t">[${fmt(x.t, 1).padStart(6)} s]</span> <span class="${x.nivel}">${x.m.replace(/</g, "&lt;")}</span></div>`).join("");
+}
+
+function pressionar(id) { if (!sim.segurando[id]) sim.bordas.add(id); sim.segurando[id] = true; }
+function soltar(id) { sim.segurando[id] = false; }
+function alternar(id) { sim.chaves[id] = !sim.chaves[id]; }
+
+// ============================================================================
+// Painel HTML (controles, atalhos, leituras, roteiro)
+// ============================================================================
+function construirPainel(tema) {
+  $("titulo").firstChild.nodeValue = `${tema.id} · ${tema.nome}`;
+  $("subtitulo").textContent = tema.sub;
+  $("descricao").textContent = tema.desc;
+  const ctl = $("controles"); ctl.innerHTML = "";
+  tema.controles.forEach((c) => {
+    sim.ctl[c.id] = c.valor;
+    const k = c.escala || 1;
+    const d = document.createElement("div"); d.className = "ctl";
+    d.innerHTML = `<label for="ctl-${c.id}"><span>${c.rot}</span><output id="out-${c.id}"></output></label>
+      <input type="range" id="ctl-${c.id}" min="${c.min}" max="${c.max}" step="${c.passo}" value="${c.valor}">${c.dica ? `<small>${c.dica}</small>` : ""}`;
+    ctl.appendChild(d);
+    const inp = d.querySelector("input"), out = d.querySelector("output");
+    const mostrar = () => { out.textContent = `${fmt(sim.ctl[c.id] * k, c.d)} ${c.un}`; inp.value = sim.ctl[c.id]; };
+    inp.addEventListener("input", () => { sim.ctl[c.id] = parseFloat(inp.value); mostrar(); });
+    c._mostrar = mostrar; mostrar();
+  });
+  // velocidade do tempo (todos os temas)
+  const vt = document.createElement("div"); vt.className = "ctl";
+  vt.innerHTML = `<label><span>Velocidade do tempo</span><output id="out-escala">×${sim.escala}</output></label>
+    <div class="rapidos" role="group" aria-label="Velocidade do tempo">${[1, 10, 60].map((v) => `<button class="rapido" data-escala="${v}" aria-pressed="${sim.escala === v}">×${v}</button>`).join("")}</div>`;
+  ctl.appendChild(vt);
+  vt.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    sim.escala = +b.dataset.escala; $("out-escala").textContent = `×${sim.escala}`;
+    vt.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+
+  const rp = $("rapidos"); rp.innerHTML = "";
+  tema.rapidos.forEach(([rot, acao]) => {
+    const b = document.createElement("button"); b.className = "rapido"; b.textContent = rot;
+    b.addEventListener("click", () => {
+      if (acao === "conflito") { pressionar("h"); pressionar("a"); setTimeout(() => { soltar("h"); soltar("a"); }, 250); return; }
+      if (typeof acao === "string") { alternar(acao); registrarLog(`${rot}: ${sim.chaves[acao] ? "atuado" : "liberado"}`, "info"); return; }
+      Object.entries(acao).forEach(([k, v]) => { sim.ctl[k] = v; });
+      tema.controles.forEach((c) => c._mostrar());
+    });
+    rp.appendChild(b);
+  });
+
+  const rt = $("roteiro"); rt.innerHTML = "";
+  tema.roteiro.forEach((txt, i) => {
+    const li = document.createElement("li"), chave = `a3-roteiro-${tema.id}-${i}`;
+    let marcado = false; try { marcado = localStorage.getItem(chave) === "1"; } catch (e) {}
+    li.innerHTML = `<label><input type="checkbox" id="rt-${tema.id}-${i}" ${marcado ? "checked" : ""}><span>${txt}</span></label>`;
+    li.querySelector("input").addEventListener("change", (ev) => { try { localStorage.setItem(chave, ev.target.checked ? "1" : "0"); } catch (e) {} });
+    rt.appendChild(li);
+  });
+}
+
+function trocarTema(id) {
+  const tema = TEMAS.find((t) => t.id === id) || TEMAS[0];
+  atual = tema;
+  document.querySelectorAll(".tema-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === tema.id)));
+  sim.t = 0; sim.chaves = {}; sim.segurando = {}; sim.bordas.clear(); sim.registro = []; sim.ctl = {};
+  tema.painel.forEach((e) => { if (e.inicial) sim.chaves[e.id] = true; });
+  construirPainel(tema);
+  sim.estado = tema.criar();
+  montarLogica(tema);
+  montar(tema);
+  enquadrar();
+  registrarLog(`${tema.nome}: pronto. Toque nos botões da caixa ou use a bancada.`, "ok");
+  try { localStorage.setItem("a3-tema", tema.id); } catch (e) {}
+  const hashNovo = "#tema-" + tema.id.toLowerCase() + (aberto ? "-aberto" : "");
+  if (location.hash !== hashNovo) history.replaceState(null, "", hashNovo);
+}
+
+const nav = $("temas");
+TEMAS.forEach((t) => {
+  const b = document.createElement("button"); b.className = "tema-btn"; b.dataset.id = t.id;
+  b.innerHTML = `${t.id}<span>${t.curto}</span>`;
+  b.addEventListener("click", () => trocarTema(t.id));
+  nav.appendChild(b);
+});
+
+// ============================================================================
+// Câmera, toque e redimensionamento
+// ============================================================================
+function enquadrar() {
+  if (!temGL) return;
+  const w = palco.clientWidth || 1, h = palco.clientHeight || 1, asp = w / h;
+  // caixa aberta: enquadra só a caixa e a tampa, mais de cima, para ver o interior
+  const caixa = aberto && corpoCaixa ? new THREE.Box3().setFromObject(corpoCaixa).union(new THREE.Box3().setFromObject(tampaG)) : new THREE.Box3().setFromObject(grupo);
+  const c = caixa.getCenter(new THREE.Vector3()), t = caixa.getSize(new THREE.Vector3());
+  const vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * asp);
+  const dir = (aberto ? new THREE.Vector3(0.12, 0.86, 0.5) : new THREE.Vector3(0.18, 0.72, 0.67)).normalize();
+  // distância para caber na largura (x) e na profundidade projetada (z e altura)
+  let dist = Math.max((t.x / 2) / Math.tan(hf), (t.z * 0.75 + t.y * 0.5) / Math.tan(vf)) * 1.08 + t.z * 0.3;
+  // tela em pé (celular): aproxima e puxa o enquadramento para a caixa; a bancada fica à direita
+  if (asp < 1 && !aberto) { dist *= 0.8; c.x *= 0.55; }
+  if (aberto) dist *= 0.82;
+  controles.target.copy(c).setY(0.08);
+  camera.position.copy(controles.target).addScaledVector(dir, dist);
+  controles.maxDistance = dist * 2.2;
+  cena.fog.near = dist * 1.6; cena.fog.far = dist * 4;
+  controles.update();
+}
+function redimensionar() {
+  if (!temGL) return;
+  const w = palco.clientWidth, h = palco.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+
+const ponteiros = new Map(); // pointerId -> elemento tocado
+if (temGL) {
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  canvas.addEventListener("pointerdown", (ev) => {
+    const r = canvas.getBoundingClientRect();
+    v2.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(v2, camera);
+    const hit = ray.intersectObjects(alvos, false)[0];
+    if (!hit) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    const el = hit.object.userData.el;
+    ponteiros.set(ev.pointerId, { el, x0: ev.clientX, y0: ev.clientY, v0: sim.ctl[el.id] });
+    try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+    $("dica").style.opacity = "0";
+    if (el.t === "botao") pressionar(el.id);
+    else if (el.t === "manopla") sim.bordas.add(el.id);
+    else if (el.t === "lampada") {
+      alternar("cargaOff");
+      registrarLog(sim.chaves.cargaOff ? "Interruptor da carga: DESLIGADO (lâmpada apaga)" : "Interruptor da carga: LIGADO", "info");
+    }
+    else if (el.t === "chave" || el.t === "emergencia" || el.t === "fimcurso") {
+      alternar(el.id);
+      if (el.t === "emergencia") registrarLog(sim.chaves[el.id] ? "Botão de emergência ACIONADO (gire para soltar: toque de novo)" : "Emergência solta · aperte DESLIGA para rearmar", sim.chaves[el.id] ? "critico" : "info");
+      if (el.t === "fimcurso") registrarLog(`${el.id === "fch" ? "Fim de curso H" : "Fim de curso A"}: ${sim.chaves[el.id] ? "atuado" : "liberado"}`, "info");
+    }
+  }, { capture: true });
+  canvas.addEventListener("pointermove", (ev) => {
+    const p = ponteiros.get(ev.pointerId); if (!p || p.el.t !== "pot") return;
+    const c = atual.controles.find((x) => x.id === p.el.id); if (!c) return;
+    const delta = ((ev.clientX - p.x0) - (ev.clientY - p.y0)) / 180;
+    sim.ctl[c.id] = clamp(p.v0 + delta * (c.max - c.min), c.min, c.max); c._mostrar();
+  });
+  const fim = (ev) => { const p = ponteiros.get(ev.pointerId); if (!p) return; if (p.el.t === "botao") soltar(p.el.id); ponteiros.delete(ev.pointerId); };
+  canvas.addEventListener("pointerup", fim); canvas.addEventListener("pointercancel", fim);
+
+  controles = new THREE.OrbitControls(camera, canvas);
+  Object.assign(controles, { enableDamping: true, dampingFactor: 0.08, minDistance: 1.2, maxDistance: 7, maxPolarAngle: Math.PI * 0.47, enablePan: true, screenSpacePanning: true });
+  controles.addEventListener("start", () => { $("dica").style.opacity = "0"; });
+  $("btn-camera").addEventListener("click", enquadrar);
+  $("btn-logica").addEventListener("click", () => $("sec-logica").scrollIntoView({ behavior: "smooth", block: "start" }));
+  $("btn-abrir").addEventListener("click", () => {
+    aberto = !aberto;
+    const [, D] = atual.caixa;
+    tampaAlvo.y = aberto ? 0.42 : 0; tampaAlvo.z = aberto ? -(D * MM + 0.12) : 0;
+    // enquadra já com a tampa na posição final
+    const antes = tampaG.position.clone();
+    tampaG.position.set(tampaAlvo.x, tampaAlvo.y, tampaAlvo.z); grupo.updateMatrixWorld(true);
+    enquadrar();
+    tampaG.position.copy(antes);
+    $("btn-abrir").setAttribute("aria-pressed", String(aberto));
+    $("btn-abrir").textContent = aberto ? "Fechar caixa" : "Abrir caixa";
+    registrarLog(aberto ? "Caixa aberta: os fios acendem quando o sinal do pino está ativo" : "Caixa fechada", "info");
+    history.replaceState(null, "", "#tema-" + atual.id.toLowerCase() + (aberto ? "-aberto" : ""));
+  });
+  new ResizeObserver(() => { redimensionar(); }).observe(palco);
+}
+
+// ============================================================================
+// Lógica digital ao vivo: portas desenhadas a partir da árvore da expressão
+// ============================================================================
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, at, pai) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; };
+function avaliarExpr(e, v) {
+  if (typeof e === "string") return !!v[e];
+  const [op, ...a] = e, r = a.map((x) => avaliarExpr(x, v));
+  return op === "and" ? r.every(Boolean) : op === "or" ? r.some(Boolean) : op === "not" ? !r[0] : op === "xor" ? r[0] !== r[1] : op === "nand" ? !r.every(Boolean) : !r.some(Boolean);
+}
+const lg = { tema: null, funcao: 0, fios: [], portas: [], chips: [], estados: {}, ultimo: 0 };
+const COR1 = "#f2b705", COR0 = "#46565c";
+
+// Desenha uma saída: entradas à esquerda, portas em colunas pela profundidade.
+function desenharSaida(svg, e, simb, y0, larg) {
+  const folhas = [], nos = [];
+  const prof = (x) => (typeof x === "string" ? 0 : 1 + Math.max(...x.slice(1).map(prof)));
+  const P = prof(e), col = Math.min(92, (larg - 120) / Math.max(1, P));
+  const ROW = 30;
+  function lay(x, d) {   // d = profundidade a partir da saída
+    if (typeof x === "string") { const n = { tipo: "in", nome: x, y: y0 + folhas.length * ROW + 15, x: 40 }; folhas.push(n); return n; }
+    const filhos = x.slice(1).map((c) => lay(c, d + 1));
+    const n = { tipo: x[0], expr: x, filhos, d, y: filhos.reduce((t, c) => t + c.y, 0) / filhos.length };
+    n.x = larg - 64 - d * col; nos.push(n); return n;
+  }
+  const raiz = lay(e, 0);
+  const g = svgEl("g", {}, svg);
+  // fios (desenhados primeiro, por baixo das portas)
+  const fios = [];
+  nos.forEach((n) => {
+    const k = n.filhos.length;
+    n.filhos.forEach((c, i) => {
+      const yIn = n.tipo === "not" ? n.y : n.y - (k - 1) * 6 + i * 12;
+      const xOut = c.tipo === "in" ? c.x + 4 : c.x + 30 + (["nand", "nor", "not"].includes(c.tipo) ? 8 : 0);
+      const xm = Math.max(xOut + 6, n.x - 10 - i * 3);
+      const fio = svgEl("path", { d: `M${xOut},${c.y} H${xm} V${yIn} H${n.x + (["or", "nor", "xor"].includes(n.tipo) ? 5 : 0)}`, fill: "none", "stroke-width": 2, "stroke-linejoin": "round" }, g);
+      fios.push({ fio, no: c });
+    });
+  });
+  // saída
+  const xs = raiz.x + 30 + (["nand", "nor", "not"].includes(raiz.tipo) ? 8 : 0);
+  const fioS = svgEl("path", { d: `M${xs},${raiz.y} H${larg - 26}`, fill: "none", "stroke-width": 2.4 }, g);
+  fios.push({ fio: fioS, no: raiz });
+  const chipS = svgEl("text", { x: larg - 22, y: raiz.y + 4.5, "font-size": 13, "font-weight": 700, "font-family": "IBM Plex Mono, monospace" }, g);
+  chipS.textContent = simb;
+  // portas
+  const portas = [];
+  nos.forEach((n) => {
+    const h = n.tipo === "not" ? 18 : Math.max(24, n.filhos.length * 12 + 4), w = 30, y = n.y - h / 2, x = n.x;
+    let d;
+    if (n.tipo === "and" || n.tipo === "nand") d = `M${x},${y} H${x + w / 2} A${w / 2},${h / 2} 0 0 1 ${x + w / 2},${y + h} H${x} Z`;
+    else if (n.tipo === "not") d = `M${x},${y} L${x + w * 0.8},${n.y} L${x},${y + h} Z`;
+    else d = `M${x},${y} Q${x + w * 0.62},${y} ${x + w},${n.y} Q${x + w * 0.62},${y + h} ${x},${y + h} Q${x + 9},${n.y} ${x},${y} Z`;
+    const forma = svgEl("path", { d, "stroke-width": 1.8, fill: "#151d20" }, g);
+    const extras = [];
+    if (n.tipo === "xor") extras.push(svgEl("path", { d: `M${x - 5},${y} Q${x + 4},${n.y} ${x - 5},${y + h}`, fill: "none", "stroke-width": 1.8 }, g));
+    if (["nand", "nor", "not"].includes(n.tipo)) extras.push(svgEl("circle", { cx: x + (n.tipo === "not" ? w * 0.8 : w) + 4, cy: n.y, r: 3.6, fill: "#151d20", "stroke-width": 1.8 }, g));
+    portas.push({ forma, extras, no: n });
+  });
+  // entradas
+  const chips = folhas.map((f) => {
+    const t = svgEl("text", { x: 2, y: f.y + 4.5, "font-size": 12.5, "font-weight": 600, "font-family": "IBM Plex Mono, monospace" }, g);
+    t.textContent = f.nome;
+    const v = svgEl("text", { x: f.x - 6, y: f.y + 4.5, "font-size": 12.5, "font-weight": 700, "text-anchor": "end", "font-family": "IBM Plex Mono, monospace" }, g);
+    const dot = svgEl("circle", { cx: f.x + 2, cy: f.y, r: 3.2 }, g);
+    return { t, v, dot, no: f };
+  });
+  return { fios, portas, chips, chipS, raiz, altura: folhas.length * ROW };
+}
+
+function montarLogica(tema) {
+  const L = LOGICA[tema.id]; if (!L) return;
+  lg.tema = tema.id; lg.funcao = Math.min(lg.funcao, L.funcoes.length - 1);
+  const abas = $("lg-abas"); abas.innerHTML = "";
+  L.funcoes.forEach((f, i) => {
+    const b = document.createElement("button"); b.className = "rapido"; b.textContent = f.titulo; b.setAttribute("aria-pressed", String(i === lg.funcao));
+    b.addEventListener("click", () => { lg.funcao = i; abas.querySelectorAll("button").forEach((x, j) => x.setAttribute("aria-pressed", String(j === i))); montarFuncao(); });
+    abas.appendChild(b);
+  });
+  montarFuncao();
+  montarEstados(L.estados);
+}
+
+function montarFuncao() {
+  const f = LOGICA[lg.tema].funcoes[lg.funcao];
+  const cx = $("lg-portas"); cx.innerHTML = "";
+  const larg = 340;
+  const svg = svgEl("svg", { viewBox: `0 0 ${larg} 10`, role: "img", "aria-label": `Portas lógicas: ${f.titulo}` }, cx);
+  let y = 4; lg.saidas = [];
+  f.saidas.forEach(([simb, , e]) => { const r = desenharSaida(svg, e, simb, y, larg); lg.saidas.push({ ...r, e }); y += r.altura + 14; });
+  svg.setAttribute("viewBox", `0 0 ${larg} ${y}`);
+  $("lg-expr").innerHTML = f.saidas.map(([simb, sig, , txt]) => `<p class="lg-expr">${simb} = ${txt} <span>· ${sig}</span></p>`).join("");
+  // tabela-verdade completa (o simulador calcula a partir da expressão)
+  const nomes = f.entradas.map((x) => x[0]);
+  let h = `<tr>${nomes.map((n, i) => `<th title="${f.entradas[i][1]}">${n}</th>`).join("")}${f.saidas.map((x) => `<th class="s" title="${x[1]}">${x[0]}</th>`).join("")}</tr>`;
+  lg.linhas = [];
+  for (let m = 0; m < 1 << nomes.length; m++) {
+    const v = {}; nomes.forEach((n, i) => { v[n] = (m >> (nomes.length - 1 - i)) & 1; });
+    const dc = (f.dc || []).includes(m);
+    h += `<tr data-m="${m}">${nomes.map((n) => `<td>${v[n]}</td>`).join("")}${f.saidas.map((x) => dc ? `<td class="s x" title="don't care: combinação impossível">X</td>` : `<td class="s">${avaliarExpr(x[2], v) ? 1 : 0}</td>`).join("")}</tr>`;
+  }
+  $("lg-tab").innerHTML = h;
+  lg.nomes = nomes; lg.linhaAtual = -1;
+}
+
+function montarEstados(est) {
+  const cx = $("lg-estados"); cx.innerHTML = "";
+  const xs = est.nos.map((n) => n[2][0]), ys = est.nos.map((n) => n[2][1]);
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
+  const W = 340, R = 25, esc = Math.min((W - 2 * R - 30) / Math.max(1, maxx - minx), 150 / Math.max(1, maxy - miny), 95);
+  const H = (maxy - miny) * esc + 2 * R + 40;
+  const pos = {}; est.nos.forEach(([n, , [x, y]]) => { pos[n] = [W / 2 + (x - (minx + maxx) / 2) * esc, H / 2 - (y - (miny + maxy) / 2) * esc]; });
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Diagrama de estados" }, cx);
+  const defs = svgEl("defs", {}, svg), mk = svgEl("marker", { id: "lg-seta", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+  svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: "#8fa0a6" }, mk);
+  est.arcos.forEach(([a, b, rot, curva]) => {
+    const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const mx = (x1 + x2) / 2 - dy * curva, my = (y1 + y2) / 2 + dx * curva;
+    const enc = (x, y, tx, ty) => { const d = Math.hypot(tx - x, ty - y) || 1; return [x + (tx - x) / d * (R + 2), y + (ty - y) / d * (R + 2)]; };
+    const [sx, sy] = enc(x1, y1, mx, my), [ex, ey] = enc(x2, y2, mx, my);
+    svgEl("path", { d: `M${sx},${sy} Q${mx},${my} ${ex},${ey}`, fill: "none", stroke: "#8fa0a6", "stroke-width": 1.4, "marker-end": "url(#lg-seta)" }, svg);
+    const t = svgEl("text", { x: (sx + 2 * mx + ex) / 4, y: (sy + 2 * my + ey) / 4 + 3, "text-anchor": "middle", "font-size": 9.5, fill: "#f6c94a", "font-family": "IBM Plex Sans Condensed, sans-serif", "paint-order": "stroke", stroke: "#0b1012", "stroke-width": 3 }, svg);
+    t.textContent = rot;
+  });
+  lg.estados = {};
+  est.nos.forEach(([n, cod]) => {
+    const [x, y] = pos[n];
+    const c = svgEl("circle", { cx: x, cy: y, r: R, "stroke-width": 2 }, svg);
+    const partes = n.replace(/_/g, " ").split(" ");
+    const t = svgEl("text", { x, y: y - (partes.length > 1 ? 4 : 0), "text-anchor": "middle", "font-size": 9.5, "font-weight": 700, "font-family": "IBM Plex Sans Condensed, sans-serif" }, svg);
+    if (partes.length > 1) { t.textContent = partes[0]; const t2 = svgEl("tspan", { x, dy: 10 }, t); t2.textContent = partes.slice(1).join(" "); } else t.textContent = n;
+    const tc = svgEl("text", { x, y: y + 17, "text-anchor": "middle", "font-size": 8.5, "font-family": "IBM Plex Mono, monospace" }, svg);
+    tc.textContent = cod;
+    lg.estados[n] = { c, t, tc };
+  });
+}
+
+function atualizarLogica() {
+  if (!lg.tema || !lg.saidas || !BITS[lg.tema]) return;
+  const f = LOGICA[lg.tema].funcoes[lg.funcao], fn = BITS[lg.tema][f.id]; if (!fn) return;
+  const v = fn(sim.estado, io);
+  const pinta = (el, on) => { el.setAttribute("stroke", on ? COR1 : COR0); };
+  lg.saidas.forEach((sd) => {
+    const val = (no) => (no.tipo === "in" ? !!v[no.nome] : avaliarExpr(no.expr, v));
+    sd.fios.forEach(({ fio, no }) => pinta(fio, val(no)));
+    sd.portas.forEach(({ forma, extras, no }) => { const on = val(no); pinta(forma, on); forma.setAttribute("fill", on ? "#3a3005" : "#151d20"); extras.forEach((x) => pinta(x, on)); });
+    sd.chips.forEach(({ t, v: tv, dot, no }) => { const on = !!v[no.nome]; t.setAttribute("fill", on ? COR1 : "#c3ced2"); tv.textContent = on ? "1" : "0"; tv.setAttribute("fill", on ? COR1 : "#8fa0a6"); dot.setAttribute("fill", on ? COR1 : COR0); });
+    const on = val(sd.raiz); sd.chipS.setAttribute("fill", on ? COR1 : "#c3ced2");
+  });
+  const m = lg.nomes.reduce((t, n) => t * 2 + (v[n] ? 1 : 0), 0);
+  if (m !== lg.linhaAtual) {
+    const tab = $("lg-tab"), ant = tab.querySelector("tr.agora"); if (ant) ant.classList.remove("agora");
+    const tr = tab.querySelector(`tr[data-m="${m}"]`); if (tr) tr.classList.add("agora");
+    lg.linhaAtual = m;
+  }
+  const atual = ESTADO_ATUAL[lg.tema] ? ESTADO_ATUAL[lg.tema](sim.estado) : null;
+  Object.entries(lg.estados).forEach(([n, o]) => {
+    const on = n === atual;
+    o.c.setAttribute("fill", on ? COR1 : "#151d20"); o.c.setAttribute("stroke", on ? COR1 : "#5d6f75");
+    o.t.setAttribute("fill", on ? "#1a1400" : "#dfe7ea"); o.tc.setAttribute("fill", on ? "#1a1400" : "#8fa0a6");
+  });
+}
+
+// ============================================================================
+// Laço principal
+// ============================================================================
+function desenharLcd(linhas) {
+  const txt = linhas.join("\n"); if (!lcdObj || txt === lcdObj.texto) return;
+  lcdObj.texto = txt;
+  const c = lcdObj.canvas, g = c.getContext("2d");
+  g.fillStyle = "#1f56d6"; g.fillRect(0, 0, c.width, c.height);
+  const cw = c.width / 16.6;
+  g.fillStyle = "rgba(255,255,255,.07)";
+  for (let l = 0; l < 2; l++) for (let i = 0; i < 16; i++) g.fillRect(10 + i * cw, 14 + l * 66, cw - 4, 56);
+  g.fillStyle = "#eef4ff"; g.font = `64px ${getComputedStyle(document.documentElement).getPropertyValue("--f-lcd")}`; g.textBaseline = "top";
+  linhas.forEach((ln, l) => { const s = (ln || "").padEnd(16).slice(0, 16); for (let i = 0; i < 16; i++) g.fillText(s[i], 12 + i * cw, 10 + l * 66); });
+  lcdObj.tex.needsUpdate = true;
+}
+
+let ultimoQuadro = performance.now();
+function quadro(agora) {
+  const dtReal = Math.min(0.1, (agora - ultimoQuadro) / 1000); ultimoQuadro = agora;
+  const passos = Math.max(1, Math.round(sim.escala * dtReal / 0.02)); // integração em passos de ≤ 20 ms de simulação
+  const dt = sim.escala * dtReal / passos;
+  for (let k = 0; k < passos; k++) { sim.t += dt; atual.passo(sim.estado, dt, io); sim.bordas.clear(); }
+  const o = atual.saida(sim.estado, io);
+
+  // painel HTML
+  const pa = $("passo"), pt = $("passo-txt");
+  if (o.passo) { if (pt.textContent !== o.passo) pt.textContent = o.passo; pa.hidden = false; } else pa.hidden = true;
+  const pill = $("estado"); if (pill.textContent !== o.pilula[0]) pill.textContent = o.pilula[0]; pill.dataset.nivel = o.pilula[1];
+  $("relogio").textContent = `t = ${fmt(sim.t, 1)} s${sim.escala > 1 ? ` · ×${sim.escala}` : ""}`;
+  const lh = o.leituras.map(([k, v]) => `<div class="leitura"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  const ld = $("leituras"); if (ld._h !== lh) { ld.innerHTML = lh; ld._h = lh; }
+  const ph = pinosVivos.map((pv) => { const v = pv.v || 0, on = v > 0.5 || (pv.tipo === "an" && v > 0.02) || pv.tipo === "i2c" || pv.tipo === "zc";
+    return `<b class="${on ? "on" : "off"}">${pv.pino}</b><span class="nome">${pv.nome}</span><span class="val ${on ? "on" : "off"}">${textoPino(pv.tipo, v)}</span>`; }).join("");
+  const pd = $("pinos"); if (pd._h !== ph) { pd.innerHTML = ph || '<span class="nome">Abra a caixa para ver as ligações.</span>'; pd._h = ph; }
+  if (agora - lg.ultimo > 60) { lg.ultimo = agora; atualizarLogica(); }
+
+  if (temGL) {
+    desenharLcd(o.lcd);
+    Object.entries(o.leds || {}).forEach(([id, on]) => { const l = elems["led:" + id]; if (!l) return; l.mm.emissiveIntensity = on ? 2.2 : 0.04; l.br.material.opacity = on ? 0.9 : 0; });
+    Object.values(elems).forEach((el) => {
+      if (el.t === "botao") el.malha.position.y = el.base - (sim.segurando[el.id] ? 2.5 * MM : 0);
+      else if (el.t === "emergencia") el.malha.position.y = el.base - (sim.chaves[el.id] ? 4 * MM : 0);
+      else if (el.t === "chave") el.piv.rotation.x = sim.chaves[el.id] ? -0.45 : 0.45;
+      else if (el.t === "manopla") {
+        const alvo = o.manopla === "cima" ? -0.6 : o.manopla === "recuo" ? -0.15 : 0.6;
+        const caindo = alvo > el.ang, vel = caindo && o.manopla === "baixo" ? 40 : 9;
+        const dd = Math.max(0, dtReal); el.ang += clamp(alvo - el.ang, -vel * dd, vel * dd);
+        if (caindo && el.ang >= 0.6 && !el.repique && el.subiu) el.repique = performance.now();
+        if (el.ang < 0) el.subiu = true; if (el.ang >= 0.6 && !el.repique) el.subiu = false;
+        let extra = 0;
+        if (el.repique) { const tt = (performance.now() - el.repique) / 1000; extra = -0.12 * Math.exp(-tt * 14) * Math.cos(tt * 45); if (tt > 0.4) { el.repique = 0; el.subiu = false; } }
+        el.piv.rotation.x = el.ang + extra;
+        const lig = o.manopla === "cima"; el.sm.color.setHex(lig ? 0xd42a2a : 0x1f9d4b); el.sm.emissive.setHex(lig ? 0xd42a2a : 0x1f9d4b);
+      }
+      else if (el.t === "fimcurso") el.piv.rotation.z = sim.chaves[el.id] ? -0.35 : 0.12;
+      else if (el.t === "pot") { const c = atual.controles.find((x) => x.id === el.id); if (c) el.kn.rotation.y = 2.4 - (sim.ctl[c.id] - c.min) / (c.max - c.min) * 4.8; }
+    });
+    if (lampadaObj) {
+      const b = o.lampada || 0, acesa = b > 0.02;
+      lampadaObj.vm.emissiveIntensity = b * 2.5; lampadaObj.luz.intensity = b * 1.6; lampadaObj.br.material.opacity = b * 0.85;
+      lampadaObj.vm.color.setHex(acesa ? 0xfff1c9 : 0x5f6a70); lampadaObj.vm.opacity = acesa ? 0.6 + 0.3 * b : 0.4;
+      lampadaObj.fil.material.color.setHex(acesa ? 0xffe2a0 : 0x2a1d10);
+      escreverEtiqueta(lampadaObj.etiqueta, acesa ? `LÂMPADA ACESA · ${fmt(o.correnteCarga ?? 0, 2)} A` : `LÂMPADA APAGADA · ${fmt(o.correnteCarga ?? 0, 2)} A`, acesa);
+    }
+    if (motorObj) {
+      const v = o.motor || 0; motorObj.ang += v * dtReal * 22; motorObj.disco.rotation.x = motorObj.ang;
+      const girando = Math.abs(v) > 0.02;
+      escreverEtiqueta(motorObj.etiqueta, girando ? `MOTOR GIRANDO ${v < 0 ? "ANTI " : ""}${Math.round(Math.abs(v) * 100)} %` : "MOTOR PARADO", girando);
+    }
+    if (fugaObj) fugaObj.fm.emissiveIntensity = (o.fuga || 0) * 2.5;
+    capsObj.forEach((c, i) => {
+      const on = o.capacitores && o.capacitores[i], desc = o.descarga && o.descarga[i];
+      c.cm2.emissiveIntensity = on ? 0.9 : 0; c.anel.material.color.setHex(desc ? 0xf2b705 : 0x5aa9ff); c.anel.material.opacity = on ? 0.9 : desc ? 0.55 : 0;
+    });
+    if (buzzerObj) { const ativo = agora < buzzerObj.ate; buzzerObj.anel.material.opacity = ativo ? 0.9 : 0; buzzerObj.anel.scale.setScalar(ativo ? 1 + 0.35 * ((agora / 90) % 1) : 1); }
+    if (tampaG) {
+      const tp = tampaG.position, k = Math.min(1, dtReal * 5);
+      const dx = tampaAlvo.x - tp.x, dy = tampaAlvo.y - tp.y, dz = tampaAlvo.z - tp.z;
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-4) {
+        tp.set(tp.x + dx * k, tp.y + dy * k, tp.z + dz * k);
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 2e-3) tp.set(tampaAlvo.x, tampaAlvo.y, tampaAlvo.z);
+        fiosDin.forEach(construirFio);
+      }
+    }
+    pinosVivos.forEach((pv) => {
+      const v = nivelPino(pv.nivel, sim.estado, o);
+      pv.v = v;
+      pv.fm.emissiveIntensity = 0.12 + v * 1.9;
+      pv.marcador.material.emissiveIntensity = v * 2.5;
+    });
+    controles.update();
+    renderer.render(cena, camera);
+  }
+  requestAnimationFrame(quadro);
+}
+
+// ============================================================================
+// Início: espera as fontes (para as legendas da tampa) e abre o tema do link
+// ============================================================================
+function iniciar() {
+  redimensionar();
+  const mh = location.hash.match(/^#tema-([a-f])(-aberto)?$/i) || [];
+  let inicial = mh[1];
+  if (mh[2]) { aberto = true; $("btn-abrir").setAttribute("aria-pressed", "true"); $("btn-abrir").textContent = "Fechar caixa"; }
+  if (!inicial) { try { inicial = localStorage.getItem("a3-tema"); } catch (e) {} }
+  trocarTema((inicial || "A").toUpperCase());
+  setTimeout(() => { $("dica").style.opacity = "0"; }, 7000);
+  requestAnimationFrame(quadro);
+}
+window.addEventListener("hashchange", () => { const m = location.hash.match(/^#tema-([a-f])(-aberto)?$/i); if (m && m[1].toUpperCase() !== atual.id) trocarTema(m[1].toUpperCase()); });
+const fontes = document.fonts ? Promise.race([
+  Promise.all(['600 20px "IBM Plex Sans Condensed"', '700 20px "IBM Plex Sans Condensed"', '64px "VT323"'].map((f) => document.fonts.load(f))),
+  new Promise((r) => setTimeout(r, 2500)),
+]) : Promise.resolve();
+fontes.catch(() => {}).then(iniciar);
+</script>
+
+</body>
+</html>
