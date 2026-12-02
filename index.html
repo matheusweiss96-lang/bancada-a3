@@ -695,35 +695,119 @@ function posPinoUno(p) {
 }
 const PEGADA = { rele: [50, 26], rele4: [75, 55], acs712: [31, 13], l298n: [43, 43], sensor_v: [28, 13], lm393: [32, 14], placa: [50, 35] };
 
+// Peças de cada módulo (mm a partir do canto do módulo; z a partir do topo da placa)
+function construirModulo(tipo, k) {
+  const azulRele = mat(0x2a5db0, { roughness: 0.38 });
+  const rele = (x, y) => {   // relé SRD-05VDC: cubo azul com inscrição
+    k.caixa(19, 15.5, 15.5, azulRele, x, y);
+    k.rotulo("SONGLE", x, y + 3.5, 15.55, 0.026, "#e8f0ff");
+    k.rotulo("SRD-05VDC-SL-C", x, y - 2, 15.55, 0.016, "#d6e2ff");
+  };
+  if (tipo === "rele") {
+    k.pinos(3, 3, 13, false);
+    rele(24, 13);
+    k.borne(3, 44, 13, false);
+    k.caixa(4, 3, 4.5, mat(0x161616), 9.5, 5.5);       // transistor
+    k.deitado(1, 4.2, mat(0x151515), 10, 20.5, 1.1);  // diodo
+    k.ledSmd(10, 9.5, 0xff3b30, false); k.smd(13, 9.5); k.smd(13, 5.5);
+  } else if (tipo === "rele4") {
+    k.pinos(6, 37.5, 4);
+    for (let i = 0; i < 4; i++) {
+      const x = 11.75 + i * 18;
+      rele(x, 27.5);
+      k.borne(3, x, 47, true);
+      k.ledSmd(x - 4, 12.5, 0xff3b30, false); k.caixa(3.5, 2.8, 4, mat(0x161616), x + 3, 12.5);
+    }
+  } else if (tipo === "acs712") {
+    k.borne(2, 4.5, 6.5, false);
+    k.ci(4.9, 3.9, 15.5, 6.5, "ACS712", false, 8);
+    k.smd(20.5, 3.5); k.smd(20.5, 9.5); k.ledSmd(22.5, 6.5, 0xff3b30, true);
+    k.pinos(3, 28, 6.5, false);
+  } else if (tipo === "sensor_v") {
+    k.borne(2, 4.5, 6.5, false, 0x1e8a3c);
+    k.resistor(15, 4, true, [0xff8c00, 0x111111, 0xff8c00, 0xc8a24a]);   // 30 kΩ
+    k.resistor(15, 9, true, [0x8a2be2, 0x00a050, 0xff0000, 0xc8a24a]);   // 7,5 kΩ
+    k.pinos(3, 25.5, 6.5, false);
+  } else if (tipo === "l298n") {
+    // dissipador de alumínio preto com aletas sobre o L298
+    k.caixa(21, 5, 9, mat(0x161616, { roughness: 0.5 }), 21.5, 33);
+    const preto = metal(0x1c1f22, 0.55);
+    k.caixa(23, 2.2, 25, preto, 21.5, 29.5);
+    for (let i = 0; i < 6; i++) k.caixa(1.3, 11, 25, preto, 11.25 + i * 4.1, 23.2);
+    k.rotulo("L298N", 21.5, 37.5, 0.05, 0.022);
+    k.borne(2, 4.5, 24, false); k.borne(2, 38.5, 24, false); k.borne(3, 21.5, 5, true);
+    k.eletrolitico(3.9, 10, 7, 9); k.eletrolitico(3.9, 10, 36, 9);
+    k.caixa(6.5, 6, 2.3, mat(0x1a1a1a), 9, 39); k.caixa(6.5, 1.5, 0.4, metal(0xbfc4c8), 9, 42.2);   // 78M05
+    k.pinos(6, 24, 40.5);
+    [[16.4, 40.5], [31.6, 40.5]].forEach(([x, y]) => k.caixa(2.6, 5.2, 3, mat(0x111111), x, y, 2.5));   // jumpers ENA/ENB
+    k.ledSmd(36, 40, 0xff3b30, true);
+  } else if (tipo === "lm393") {
+    k.pinos(3, 2.5, 7, false);
+    k.ci(4.9, 3.9, 13, 7, "393", false, 8);
+    k.caixa(6.6, 6.6, 4.8, mat(0x2a63c9, { roughness: 0.45 }), 24, 7); k.cil(1.3, 0.8, metal(0xd8b04a, 0.3), 24, 7, 4.8, 12);
+    k.ledSmd(29.5, 3, 0xff3b30, true); k.ledSmd(29.5, 11, 0x39d353, false); k.smd(18.5, 3); k.smd(18.5, 11);
+  } else {
+    // placa de condicionamento (Tema F): divisores das fases, amp-op e entrada do NTC
+    k.ci(19, 6.6, 25, 18, "LM324", true, 14);
+    for (let i = 0; i < 3; i++) { k.resistor(8, 8 + i * 6, true); k.resistor(42, 8 + i * 6, true, [0xff0000, 0xff0000, 0xff8c00, 0xc8a24a]); }
+    k.resistor(8, 27, true, [0x8b4513, 0x111111, 0xff8c00, 0xc8a24a]);
+    k.borne(4, 25, 30, true, 0x1e8a3c);
+    k.eletrolitico(2.5, 5, 42, 27);
+  }
+}
+
 function montarInterior(tema, W, D) {
   const def = INTERIOR[tema.id]; if (!def) return;
   const L = (x, y, z) => new THREE.Vector3((x - W / 2) * MM, z * MM, -(y - D / 2) * MM); // coordenadas da caixa em mm
   // Arduino Uno: 10 mm do canto interno, sobre espaçadores de 6 mm
   const ox = 12.4, oy = 12.4, zp = 8.4;
   const uno = new THREE.Group(); grupo.add(uno);
-  const pcb = malha(new THREE.BoxGeometry(68.6 * MM, 1.6 * MM, 53.3 * MM), mat(0x1b6fa8, { roughness: 0.5 }));
+  const pcb = malha(new THREE.BoxGeometry(68.6 * MM, 1.6 * MM, 53.3 * MM), mat(0x00808a, { roughness: 0.45 }));
   pcb.position.copy(L(ox + 34.3, oy + 26.65, zp + 0.8)); uno.add(pcb);
-  const peca = (w, d, h, cor, x, y, extra) => { const m2 = malha(new THREE.BoxGeometry(w * MM, h * MM, d * MM), mat(cor, extra)); m2.position.copy(L(ox + x, oy + y, zp + 1.6 + h / 2)); uno.add(m2); };
-  peca(16, 12, 11, 0xc9ced2, 1.8, 38.1, { metalness: 0.8, roughness: 0.3 });   // USB-B
-  peca(13.4, 9, 11, 0x1a1a1a, 4.9, 7.6);                                        // jack
-  peca(38, 2.5, 8.5, 0x161616, 46.9, 52);                                       // header digital
-  peca(40, 2.5, 8.5, 0x161616, 46.6, 1.3);                                      // header analógico/alimentação
-  peca(35, 9, 3.5, 0x262626, 51.5, 12.5);                                       // ATmega328P
-  [[13.97, 2.54], [15.24, 50.8], [66.04, 7.62], [66.04, 35.56]].forEach(([x, y]) => { const c = malha(new THREE.CylinderGeometry(1.8 * MM, 1.8 * MM, 6 * MM, 10), mat(0xd9c27a, { metalness: 0.8 })); c.position.copy(L(ox + x, oy + y, 5.4)); uno.add(c); });
-  const nome = texturaRotulo("ARDUINO UNO", 44, "#e8f1ff", 0.045); nome.position.copy(L(ox + 30, oy + 30, zp + 1.7)); uno.add(nome);
+  const U = (x, y, z) => L(ox + x, oy + y, zp + 1.6 + z);
+  const k = kitPecas(uno, U);
+  // USB-B (metal com boca) e jack de alimentação (P4)
+  k.caixa(16, 12, 11, metal(0xc9ced2, 0.28), 1.8, 38.1);
+  k.caixa(0.4, 8.4, 7.2, mat(0x0c0c0c), -6.3, 38.1, 1.9);
+  k.caixa(0.6, 4, 2.2, mat(0xf2f2f2), -6.2, 38.1, 4.4);
+  k.caixa(13.4, 9, 11, mat(0x161616, { roughness: 0.5 }), 4.9, 7.6);
+  k.deitado(2.6, 0.6, mat(0x050505), -1.9, 7.6, 6.3, true);
+  k.deitado(0.9, 0.8, metal(0xb9bec3), -1.9, 7.6, 6.3, true);
+  // barras de pinos fêmea com furos (posições reais dos pinos D0-D13, A0-A5 e alimentação)
+  const barra = (n, x, y) => {
+    const t = texturaBarra(n), lado = mat(0x161616, { roughness: 0.6 });
+    const m2 = malha(new THREE.BoxGeometry(n * 2.54 * MM, 8.5 * MM, 2.54 * MM), [lado, lado, new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), lado, lado, lado]);
+    m2.position.copy(U(x, y, 4.25)); uno.add(m2);
+  };
+  barra(10, 33.6, 52); barra(8, 56.4, 52); barra(8, 36.9, 1.3); barra(6, 57.2, 1.3);
+  // ATmega328P (DIP-28) no soquete, ATmega16U2, cristal, regulador, capacitores
+  k.caixa(37.5, 10, 1.1, mat(0x202020, { roughness: 0.7 }), 46, 12.5);
+  k.ci(35.5, 7.6, 46, 12.5, "ATMEGA328P", true, 28);
+  k.ci(5, 5, 19, 36, "", false, 8);
+  k.caixa(11, 4.6, 3.6, metal(0xd6d9dc, 0.22), 31, 27);
+  k.rotulo("16.000", 31, 27, 3.65, 0.016, "#5a5f64");
+  k.caixa(6.5, 3.5, 1.7, mat(0x1c1c1c), 9.5, 19); k.caixa(6.5, 1.6, 0.4, metal(0xbfc4c8), 9.5, 21.6);
+  k.eletrolitico(3.1, 6.2, 16, 4.8, 0x1b1b1b); k.eletrolitico(3.1, 6.2, 16, 11.6, 0x1b1b1b);
+  // botão de reset, LEDs (ON aceso) e conector ICSP 2x3
+  k.caixa(6, 6, 3.2, metal(0xc4c8cc, 0.35), 6.5, 49); k.cil(1.8, 1.4, mat(0xd94a3a, { roughness: 0.4 }), 6.5, 49, 3.2);
+  k.ledSmd(60, 41, 0x39d353, true); k.rotulo("ON", 60, 44, 0.05, 0.014);
+  [[27, 44, 0xffb020], [27, 40.5, 0xffd400], [27, 37.5, 0xffd400]].forEach(([x, y, c]) => k.ledSmd(x, y, c, false));
+  k.rotulo("L", 30, 44, 0.05, 0.014); k.rotulo("TX", 30.5, 40.5, 0.05, 0.012); k.rotulo("RX", 30.5, 37.5, 0.05, 0.012);
+  k.pinos(3, 64.4, 27, false, 2);
+  [[36, 22], [40, 22], [44, 22], [52, 22], [22, 30], [12, 28]].forEach(([x, y]) => k.smd(x, y));
+  // espaçadores de latão sob os furos de fixação
+  [[13.97, 2.54], [15.24, 50.8], [66.04, 7.62], [66.04, 35.56]].forEach(([x, y]) => { const c = malha(new THREE.CylinderGeometry(1.8 * MM, 1.8 * MM, 6 * MM, 6), metal(0xd9c27a, 0.35)); c.position.copy(L(ox + x, oy + y, 5.4)); uno.add(c); });
+  const nome = texturaRotulo("ARDUINO", 44, "#e8f1ff", 0.04); nome.position.copy(L(ox + 44, oy + 33, zp + 1.7)); uno.add(nome);
+  const nome2 = texturaRotulo("UNO", 44, "#e8f1ff", 0.07); nome2.position.copy(L(ox + 50, oy + 42, zp + 1.7)); uno.add(nome2);
   // módulos
   def.modulos.forEach(([tipo, mx, my, rot], i) => {
     const [pw, pd] = PEGADA[tipo], x0 = 2.4 + mx, y0 = 2.4 + my, z0 = 6.4;
     const g2 = new THREE.Group(); grupo.add(g2);
-    const corP = tipo === "l298n" ? 0xb22222 : (tipo === "rele" || tipo === "rele4") ? 0x1d4f91 : 0x1f7a3a;
-    const base = malha(new THREE.BoxGeometry(pw * MM, 1.6 * MM, pd * MM), mat(corP)); base.position.copy(L(x0 + pw / 2, y0 + pd / 2, z0 + 0.8)); g2.add(base);
-    const bloco = (w, d, h, cor, x, y) => { const m2 = malha(new THREE.BoxGeometry(w * MM, h * MM, d * MM), mat(cor)); m2.position.copy(L(x0 + x, y0 + y, z0 + 1.6 + h / 2)); g2.add(m2); };
-    if (tipo === "rele") { bloco(19, 15.5, 15.5, 0x2b5cad, 21.5, 12.75); bloco(10, 20, 10, 0x1a5fb4, 43, 13); }
-    else if (tipo === "rele4") for (let k = 0; k < 4; k++) { bloco(15.5, 19, 15.5, 0x2b5cad, 11.75 + k * 18, 27.5); bloco(15, 10, 10, 0x1a5fb4, 11.5 + k * 18, 47); }
-    else if (tipo === "l298n") { bloco(23, 15, 25, 0x111111, 21.5, 19.5); bloco(39, 8, 10, 0x1a5fb4, 21.5, 6); }
-    else if (tipo === "acs712" || tipo === "sensor_v") { bloco(8, 13, 10, 0x1a5fb4, 4, 6.5); if (tipo === "acs712") bloco(5, 5, 1.6, 0x111111, 14.5, 6.5); }
-    else if (tipo === "lm393") { bloco(6, 5, 1.6, 0x111111, 15, 7); bloco(7, 7, 5, 0x4472c4, 25.5, 7); }
-    else { bloco(12, 8, 2, 0x111111, 16, 14); bloco(10, 10, 8, 0x333333, 36, 12); }
+    const corP = { l298n: 0xb3242a, acs712: 0xb3242a, sensor_v: 0xb3242a, rele: 0x1d4f91, rele4: 0x1d4f91, lm393: 0x1d4f91 }[tipo];
+    const topoP = corP === undefined ? new THREE.MeshStandardMaterial({ map: texturaPerfurada(pw, pd), roughness: 0.7 }) : mat(corP, { roughness: 0.5 });
+    const ladoP = mat(corP === undefined ? 0x9a7444 : corP, { roughness: 0.5 });
+    const base = malha(new THREE.BoxGeometry(pw * MM, 1.6 * MM, pd * MM), [ladoP, ladoP, topoP, ladoP, ladoP, ladoP]); base.position.copy(L(x0 + pw / 2, y0 + pd / 2, z0 + 0.8)); g2.add(base);
+    construirModulo(tipo, kitPecas(g2, (x, y, z) => L(x0 + x, y0 + y, z0 + 1.6 + z)));
     const r2 = texturaRotulo(rot, 44, "#ffffff", 0.04); r2.position.copy(L(x0 + pw / 2, y0 - 4, z0 + 2)); g2.add(r2);
     ancora["mod:" + i] = { local: L(x0 + pw / 2, y0 + pd / 2, z0 + 14), naTampa: false };
   });
@@ -798,13 +882,17 @@ if (temGL) {
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   cena = new THREE.Scene();
   cena.fog = new THREE.Fog(0x0e1416, 6, 14);
   camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
-  cena.add(new THREE.HemisphereLight(0xdfeaf0, 0x1a2326, 0.75));
-  const sol = new THREE.DirectionalLight(0xffffff, 0.95);
+  criarAmbiente();
+  cena.add(new THREE.HemisphereLight(0xdfeaf0, 0x1a2326, cena.environment ? 0.3 : 0.75));
+  const sol = new THREE.DirectionalLight(0xfff6ea, 1.05);
   sol.position.set(-2.5, 4.5, 3); sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.002;
+  const contraLuz = new THREE.DirectionalLight(0x9fc4d6, 0.35); contraLuz.position.set(3, 2.5, -3); cena.add(contraLuz);
   Object.assign(sol.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 12 });
   cena.add(sol);
   // manta antiestática da bancada (azul com grade)
@@ -834,8 +922,112 @@ function retArredondado(w, d, r) {
   s.lineTo(r, d); s.quadraticCurveTo(0, d, 0, d - r); s.lineTo(0, r); s.quadraticCurveTo(0, 0, r, 0);
   return s;
 }
-const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.55, metalness: 0.05 }, extra));
+// cores escritas em sRGB (como no CSS) convertidas para o espaço linear do renderizador
+const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(cor).convertSRGBToLinear(), roughness: 0.55, metalness: 0.05 }, extra));
 function malha(geo, m, sombra = true) { const x = new THREE.Mesh(geo, m); x.castShadow = sombra; x.receiveShadow = true; return x; }
+const metal = (cor = 0xc9ced2, rug = 0.3) => mat(cor, { metalness: 0.9, roughness: rug });
+
+// Kit de peças eletrônicas. M(x, y, z) converte mm locais (z a partir da face
+// de cima da placa) em posição da cena; tudo é pendurado em "pai".
+function kitPecas(pai, M) {
+  const add = (k) => { pai.add(k); return k; };
+  const caixa = (w, d, h, m, x, y, z = 0) => { const k = malha(new THREE.BoxGeometry(w * MM, h * MM, d * MM), m); k.position.copy(M(x, y, z + h / 2)); return add(k); };
+  const cil = (r, h, m, x, y, z = 0, seg = 18) => { const k = malha(new THREE.CylinderGeometry(r * MM, r * MM, h * MM, seg), m); k.position.copy(M(x, y, z + h / 2)); return add(k); };
+  const deitado = (r, comp, m, x, y, z, eixoX = true) => {
+    const k = malha(new THREE.CylinderGeometry(r * MM, r * MM, comp * MM, 14), m);
+    if (eixoX) k.rotation.z = Math.PI / 2; else k.rotation.x = Math.PI / 2;
+    k.position.copy(M(x, y, z)); return add(k);
+  };
+  const rotulo = (txt, x, y, z, alt = 0.022, cor = "#eef4ff") => { const r = texturaRotulo(txt, 44, cor, alt); r.position.copy(M(x, y, z)); return add(r); };
+  // conjunto de peças iguais em uma só malha (pinos, aletas): leve para o celular
+  const instancias = (geo, m, pontos) => {
+    const im = new THREE.InstancedMesh(geo, m, pontos.length), m4 = new THREE.Matrix4();
+    pontos.forEach((p, i) => { m4.makeTranslation(p.x, p.y, p.z); im.setMatrixAt(i, m4); });
+    im.castShadow = true; return add(im);
+  };
+  // barra de pinos macho (passo 2,54 mm), em pé
+  const pinos = (n, x, y, eixoX = true, fileiras = 1) => {
+    const w = eixoX ? n * 2.54 : fileiras * 2.54, d = eixoX ? fileiras * 2.54 : n * 2.54;
+    caixa(w, d, 2.5, mat(0x141414, { roughness: 0.7 }), x, y);
+    const pts = [];
+    for (let f = 0; f < fileiras; f++) for (let i = 0; i < n; i++) {
+      const a = -(n - 1) * 1.27 + i * 2.54, b = -(fileiras - 1) * 1.27 + f * 2.54;
+      pts.push(M(eixoX ? x + a : x + b, eixoX ? y + b : y + a, 4.5));
+    }
+    instancias(new THREE.BoxGeometry(0.64 * MM, 9 * MM, 0.64 * MM), metal(0xd8b04a, 0.25), pts);
+  };
+  // borne de parafuso (KF301, passo 5 mm), com cabeça de parafuso e fenda
+  const borne = (n, x, y, eixoX = true, cor = 0x1f5fbf) => {
+    const comp = n * 5;
+    caixa(eixoX ? comp : 7.5, eixoX ? 7.5 : comp, 10, mat(cor, { roughness: 0.55 }), x, y);
+    for (let i = 0; i < n; i++) {
+      const o = -comp / 2 + 2.5 + i * 5, px = eixoX ? x + o : x, py = eixoX ? y : y + o;
+      cil(1.7, 0.8, metal(0xd0d4d8, 0.25), px, py, 10, 14);
+      caixa(eixoX ? 0.5 : 3, eixoX ? 3 : 0.5, 0.3, mat(0x202326), px, py, 10.7);
+    }
+  };
+  // capacitor eletrolítico em pé (capa com faixa e topo de alumínio com vinco)
+  const eletrolitico = (r, h, x, y, cor = 0x1d2a5c) => {
+    cil(r, h, mat(cor, { roughness: 0.35 }), x, y);
+    const faixa = malha(new THREE.CylinderGeometry(r * 1.004 * MM, r * 1.004 * MM, h * 0.96 * MM, 18, 1, true, -0.45, 0.9), mat(0xd9dde3, { roughness: 0.5 }));
+    faixa.position.copy(M(x, y, h / 2)); add(faixa);
+    cil(r * 0.92, 0.4, metal(0xc5cad0, 0.35), x, y, h);
+    caixa(r * 1.4, 0.3, 0.15, mat(0x6d737a), x, y, h + 0.4); caixa(0.3, r * 1.4, 0.15, mat(0x6d737a), x, y, h + 0.4);
+  };
+  // resistor axial deitado com faixas de cor
+  const resistor = (x, y, eixoX = true, faixas = [0x8b4513, 0x111111, 0xff8c00, 0xc8a24a]) => {
+    deitado(1.1, 6.2, mat(0xd8c49a, { roughness: 0.6 }), x, y, 1.4, eixoX);
+    faixas.forEach((c, i) => { const o = -1.9 + i * (i === 3 ? 1.35 : 1.0); deitado(1.16, 0.5, mat(c), eixoX ? x + o : x, eixoX ? y : y + o, 1.4, eixoX); });
+    deitado(0.25, 10, metal(0xbfc4c8), x, y, 1.4, eixoX);
+  };
+  // circuito integrado: SOIC (smd) ou DIP (com pernas)
+  const ci = (comp, larg, x, y, nome, dip = false, pernas = 8) => {
+    const h = dip ? 3.4 : 1.6, z0 = dip ? 0.8 : 0.1;
+    caixa(comp, larg, h, mat(0x1a1a1a, { roughness: 0.5 }), x, y, z0);
+    const lado = pernas / 2, passo = dip ? 2.54 : 1.27, pts = [];
+    for (let i = 0; i < lado; i++) for (const s of [-1, 1])
+      pts.push(M(x - (lado - 1) * passo / 2 + i * passo, y + s * (larg / 2 + (dip ? 0.5 : 0.35)), dip ? 0.9 : 0.3));
+    instancias(new THREE.BoxGeometry((dip ? 0.5 : 0.4) * MM, (dip ? 2 : 0.6) * MM, (dip ? 1.2 : 0.8) * MM), metal(0xc9ced2, 0.3), pts);
+    const marca = cil(0.5, 0.1, mat(0x3a3a3a), x - comp / 2 + 1.5, y - larg / 2 + 1.5, z0 + h, 10); marca.castShadow = false;
+    if (nome) rotulo(nome, x, y, z0 + h + 0.05, Math.min(0.02, larg * 0.0032), "#b9c0c6");
+  };
+  const ledSmd = (x, y, cor, aceso = false) => caixa(1.6, 0.9, 0.7, new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: aceso ? 1.6 : 0.08, roughness: 0.3 }), x, y);
+  const smd = (x, y, w = 1.6, d = 0.8, cor = 0x9a8058) => caixa(w, d, 0.5, mat(cor, { roughness: 0.6 }), x, y);
+  return { caixa, cil, deitado, rotulo, instancias, pinos, borne, eletrolitico, resistor, ci, ledSmd, smd };
+}
+
+// Textura do topo de uma barra de pinos fêmea (furos quadrados)
+function texturaBarra(n) {
+  const c = document.createElement("canvas"); c.width = 32 * n; c.height = 32;
+  const g = c.getContext("2d"); g.fillStyle = "#151515"; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < n; i++) { g.fillStyle = "#050505"; g.fillRect(i * 32 + 10, 10, 12, 12); g.strokeStyle = "#3a3a3a"; g.lineWidth = 2; g.strokeRect(i * 32 + 9, 9, 14, 14); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+}
+// Textura de placa perfurada (fenolite com ilhas de cobre)
+function texturaPerfurada(w, d) {
+  const ppm = 6, c = document.createElement("canvas"); c.width = Math.round(w * ppm); c.height = Math.round(d * ppm);
+  const g = c.getContext("2d"); g.fillStyle = "#9a7444"; g.fillRect(0, 0, c.width, c.height);
+  for (let x = 1.27; x < w; x += 2.54) for (let y = 1.27; y < d; y += 2.54) {
+    g.fillStyle = "#c98b4a"; g.beginPath(); g.arc(x * ppm, y * ppm, 0.85 * ppm, 0, 7); g.fill();
+    g.fillStyle = "#3b2a17"; g.beginPath(); g.arc(x * ppm, y * ppm, 0.4 * ppm, 0, 7); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+}
+
+// Reflexos: ambiente gerado na hora (céu em gradiente + painéis de luz), sem baixar imagem
+function criarAmbiente() {
+  try {
+    const pm = new THREE.PMREMGenerator(renderer), sc = new THREE.Scene();
+    const ceu = new THREE.SphereGeometry(10, 32, 16), p = ceu.attributes.position, cores = [];
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10, c = new THREE.Color(0x0a0f11).lerp(new THREE.Color(0x60747c), clamp(y * 0.9 + 0.2, 0, 1)); cores.push(c.r, c.g, c.b); }
+    ceu.setAttribute("color", new THREE.Float32BufferAttribute(cores, 3));
+    sc.add(new THREE.Mesh(ceu, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const painel = (w, h, pos, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.copy(pos); m.lookAt(0, 0, 0); sc.add(m); };
+    painel(9, 3, new THREE.Vector3(0, 8, 2), 2.2); painel(4, 5, new THREE.Vector3(-8, 4, 4), 0.9); painel(5, 3, new THREE.Vector3(7, 3, -5), 0.6);
+    cena.environment = pm.fromScene(sc, 0.04).texture;
+    pm.dispose();
+  } catch (e) { /* sem reflexos: a cena continua igual */ }
+}
 
 function texturaRotulo(txt, px = 44, cor = "#dfe8ec", alt = 0.09) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
@@ -911,6 +1103,19 @@ function montar(tema) {
   const gTampa = new THREE.ExtrudeGeometry(forma, { depth: T * MM, bevelEnabled: false, curveSegments: 6 });
   gTampa.rotateX(-Math.PI / 2); gTampa.translate(-W / 2 * MM, H * MM, D / 2 * MM);
   tampaG.add(malha(gTampa, [new THREE.MeshStandardMaterial({ map: tt, roughness: 0.6 }), mat(0xb9c4cc)]));
+  // parafusos da tampa (cabeça escareada com fenda Phillips) e parafusos do LCD
+  const parafuso = (x, y, r) => {
+    const q = P(x, y), cab = malha(new THREE.CylinderGeometry(r * MM, r * 0.9 * MM, 0.8 * MM, 20), metal(0xc6cacd, 0.28));
+    cab.position.copy(q).add(new THREE.Vector3(0, 0.4 * MM, 0)); tampaG.add(cab);
+    [0, Math.PI / 2].forEach((a) => { const f = malha(new THREE.BoxGeometry(r * 1.3 * MM, 0.2 * MM, 0.45 * r * MM), mat(0x3a3f44), false); f.position.copy(q).add(new THREE.Vector3(0, 0.82 * MM, 0)); f.rotation.y = a + 0.4; tampaG.add(f); });
+  };
+  [[6.4, 6.4], [W - 6.4, 6.4], [6.4, D - 6.4], [W - 6.4, D - 6.4]].forEach(([x, y]) => parafuso(x, y, 2.9));
+  [[-37.5, -15.5], [37.5, -15.5], [-37.5, 15.5], [37.5, 15.5]].forEach(([dx, dy]) => parafuso(tema.lcd[0] + dx, tema.lcd[1] + dy, 1.8));
+  // grade de ventilação na parede direita
+  for (let i = 0; i < 5; i++) {
+    const v = malha(new THREE.BoxGeometry(0.6 * MM, 2.2 * MM, 34 * MM), mat(0x262c30), false);
+    v.position.set((W / 2 + 0.05) * MM, (H * 0.35 + i * 4.5) * MM, 0); grupo.add(v);
+  }
 
   // LCD
   const [lx, ly] = tema.lcd, pl = P(lx, ly);
@@ -934,8 +1139,14 @@ function montar(tema) {
       br.scale.set(0.12, 0.12, 1); br.position.copy(cup.position); tampaG.add(br);
       elems["led:" + e.id] = { mm, br };
     } else if (e.t === "botao") {
-      const corpo = malha(new THREE.CylinderGeometry(7.5 * MM, 7.5 * MM, 6 * MM, 28), mat(e.cor, { roughness: 0.35 }));
-      corpo.position.copy(p).add(new THREE.Vector3(0, 3 * MM, 0)); tampaG.add(corpo);
+      // botão de painel 16 mm: aro cromado + capa colorida levemente abaulada
+      const aro = malha(new THREE.CylinderGeometry(9.4 * MM, 10 * MM, 2.4 * MM, 36), metal(0xcfd3d7, 0.22)); aro.position.copy(p).add(new THREE.Vector3(0, 1.2 * MM, 0)); tampaG.add(aro);
+      const furoAro = malha(new THREE.CylinderGeometry(7.9 * MM, 7.9 * MM, 0.2 * MM, 32), mat(0x0b0d0e), false); furoAro.position.copy(p).add(new THREE.Vector3(0, 2.45 * MM, 0)); tampaG.add(furoAro);
+      const corpo = malha(new THREE.CylinderGeometry(7.3 * MM, 7.3 * MM, 5 * MM, 32), mat(e.cor, { roughness: 0.3 }));
+      corpo.position.copy(p).add(new THREE.Vector3(0, 3.5 * MM, 0)); tampaG.add(corpo);
+      const th = 0.35, R = 7.3 / Math.sin(th);
+      const capa = malha(new THREE.SphereGeometry(R * MM, 32, 6, 0, Math.PI * 2, 0, th), mat(e.cor, { roughness: 0.22 }));
+      capa.position.y = (2.5 - R * Math.cos(th)) * MM; corpo.add(capa);
       registrar(e, corpo, { base: corpo.position.y });
     } else if (e.t === "manopla") {
       // corpo de disjuntor DIN: caixa branca, janela de sinalização e alavanca preta
@@ -949,21 +1160,35 @@ function montar(tema) {
       registrar(e, haste, { piv, sm, ang: 0.6, raio: 16 });
     } else if (e.t === "emergencia") {
       const anel = malha(new THREE.CylinderGeometry(15 * MM, 15 * MM, 2 * MM, 32), mat(0xffd400)); anel.position.copy(p).add(new THREE.Vector3(0, 1 * MM, 0)); tampaG.add(anel);
-      const cog = malha(new THREE.CylinderGeometry(20 * MM, 15 * MM, 12 * MM, 32), mat(0xd61f1f, { roughness: 0.35 })); cog.position.copy(p).add(new THREE.Vector3(0, 8 * MM, 0)); tampaG.add(cog);
+      const colar = malha(new THREE.CylinderGeometry(12 * MM, 12 * MM, 4 * MM, 32), mat(0x1c1e20, { roughness: 0.5 })); colar.position.copy(p).add(new THREE.Vector3(0, 3 * MM, 0)); tampaG.add(colar);
+      const cog = malha(new THREE.CylinderGeometry(20 * MM, 16 * MM, 9 * MM, 40), mat(0xd61f1f, { roughness: 0.3 })); cog.position.copy(p).add(new THREE.Vector3(0, 9.5 * MM, 0)); tampaG.add(cog);
+      const th = 0.5, R = 20 / Math.sin(th);
+      const domo = malha(new THREE.SphereGeometry(R * MM, 40, 8, 0, Math.PI * 2, 0, th), mat(0xd61f1f, { roughness: 0.28 })); domo.position.y = (4.5 - R * Math.cos(th)) * MM; cog.add(domo);
+      // ranhuras de pega na lateral do cogumelo
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = malha(new THREE.BoxGeometry(1.2 * MM, 8 * MM, 1.6 * MM), mat(0xb51818, { roughness: 0.4 })); r.position.set(Math.cos(a) * 18.2 * MM, 0, Math.sin(a) * 18.2 * MM); r.rotation.y = -a; cog.add(r); }
       registrar(e, cog, { base: cog.position.y, raio: 22 });
     } else if (e.t === "chave") {
       const porca = malha(new THREE.CylinderGeometry(4.5 * MM, 4.5 * MM, 3 * MM, 6), mat(0xc9ced2, { metalness: 0.8, roughness: 0.25 })); porca.position.copy(p).add(new THREE.Vector3(0, 1.5 * MM, 0)); tampaG.add(porca);
       const piv = new THREE.Group(); piv.position.copy(p).add(new THREE.Vector3(0, 3 * MM, 0)); tampaG.add(piv);
-      const alav = malha(new THREE.CylinderGeometry(1.4 * MM, 1.8 * MM, 13 * MM, 12), mat(0xe2e6e9, { metalness: 0.85, roughness: 0.2 })); alav.position.y = 6.5 * MM; piv.add(alav);
+      const alav = malha(new THREE.CylinderGeometry(1.3 * MM, 1.9 * MM, 13 * MM, 16), metal(0xe2e6e9, 0.18)); alav.position.y = 6.5 * MM; piv.add(alav);
+      const ponta = malha(new THREE.SphereGeometry(1.9 * MM, 16, 10), metal(0xe2e6e9, 0.18)); ponta.position.y = 13 * MM; piv.add(ponta);
+      const arruela = malha(new THREE.CylinderGeometry(6 * MM, 6 * MM, 0.6 * MM, 24), metal(0xb9bec3, 0.3)); arruela.position.copy(p).add(new THREE.Vector3(0, 0.3 * MM, 0)); tampaG.add(arruela);
       registrar(e, alav, { piv, raio: 12 });
     } else if (e.t === "pot") {
+      // knob serrilhado com saia graduada e tampa de alumínio
+      const saia = malha(new THREE.CylinderGeometry(10.5 * MM, 10.5 * MM, 1.2 * MM, 36), mat(0x1a1c1e, { roughness: 0.5 })); saia.position.copy(p).add(new THREE.Vector3(0, 0.6 * MM, 0)); tampaG.add(saia);
       const kn = new THREE.Group(); kn.position.copy(p); tampaG.add(kn);
-      const corpo = malha(new THREE.CylinderGeometry(8 * MM, 8.5 * MM, 15 * MM, 30), mat(0x1d1f21, { roughness: 0.5 })); corpo.position.y = 7.5 * MM; kn.add(corpo);
-      const marca = malha(new THREE.BoxGeometry(1.4 * MM, 0.6 * MM, 6 * MM), mat(0xffffff)); marca.position.set(0, 15.2 * MM, -4.2 * MM); kn.add(marca);
+      const corpo = malha(new THREE.CylinderGeometry(7.6 * MM, 8.4 * MM, 14 * MM, 36), mat(0x1d1f21, { roughness: 0.45 })); corpo.position.y = 8.2 * MM; kn.add(corpo);
+      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = malha(new THREE.BoxGeometry(1 * MM, 13 * MM, 1.1 * MM), mat(0x141618, { roughness: 0.6 }), false); r.position.set(Math.cos(a) * 8 * MM, 8.2 * MM, Math.sin(a) * 8 * MM); r.rotation.y = -a; kn.add(r); }
+      const tampaK = malha(new THREE.CylinderGeometry(6 * MM, 6 * MM, 0.8 * MM, 32), metal(0xc9ced2, 0.25)); tampaK.position.y = 15.4 * MM; kn.add(tampaK);
+      const marca = malha(new THREE.BoxGeometry(1.2 * MM, 0.4 * MM, 5 * MM), mat(0xf2b705)); marca.position.set(0, 15.9 * MM, -3 * MM); kn.add(marca);
       registrar(e, corpo, { kn, raio: 14 });
     } else if (e.t === "borne") {
-      const b = malha(new THREE.CylinderGeometry(5 * MM, 5 * MM, 4 * MM, 20), mat(e.cor, { roughness: 0.4 })); b.position.copy(p).add(new THREE.Vector3(0, 2 * MM, 0)); tampaG.add(b);
-      const c2 = malha(new THREE.CylinderGeometry(3.5 * MM, 3.5 * MM, 4 * MM, 20), mat(e.cor, { roughness: 0.4 })); c2.position.copy(p).add(new THREE.Vector3(0, 6 * MM, 0)); tampaG.add(c2);
+      // borne banana: porca sextavada, corpo colorido e furo de 4 mm
+      const porca = malha(new THREE.CylinderGeometry(5.6 * MM, 5.6 * MM, 1.6 * MM, 6), metal(0xc4c8cc, 0.3)); porca.position.copy(p).add(new THREE.Vector3(0, 0.8 * MM, 0)); tampaG.add(porca);
+      const b = malha(new THREE.CylinderGeometry(4.6 * MM, 5 * MM, 4 * MM, 24), mat(e.cor, { roughness: 0.35 })); b.position.copy(p).add(new THREE.Vector3(0, 3.6 * MM, 0)); tampaG.add(b);
+      const c2 = malha(new THREE.CylinderGeometry(3.4 * MM, 3.6 * MM, 3 * MM, 24), mat(e.cor, { roughness: 0.35 })); c2.position.copy(p).add(new THREE.Vector3(0, 7 * MM, 0)); tampaG.add(c2);
+      const furoB = malha(new THREE.CylinderGeometry(2 * MM, 2 * MM, 0.2 * MM, 16), metal(0x8a8f94, 0.3), false); furoB.position.copy(p).add(new THREE.Vector3(0, 8.55 * MM, 0)); tampaG.add(furoB);
       if (e.id) pos[e.id] = p.clone().add(new THREE.Vector3(0, 8 * MM, 0));
     } else if (e.t === "buzzer") {
       const anel = new THREE.Mesh(new THREE.RingGeometry(6 * MM, 7 * MM, 32), new THREE.MeshBasicMaterial({ color: 0xf2b705, transparent: true, opacity: 0, depthWrite: false }));
@@ -979,33 +1204,80 @@ function montar(tema) {
     const p = B(b.x, b.y);
     const rot = texturaRotulo(b.rot || ""); rot.position.copy(p).add(new THREE.Vector3(0, 0.002, 0.33)); if (b.rot) grupo.add(rot);
     if (b.t === "lampada") {
-      const base = malha(new THREE.CylinderGeometry(0.11, 0.13, 0.06, 28), mat(0x2b2f33)); base.position.copy(p).add(new THREE.Vector3(0, 0.03, 0)); grupo.add(base);
-      const rosca = malha(new THREE.CylinderGeometry(0.055, 0.055, 0.09, 20), mat(0xb8bcc0, { metalness: 0.9, roughness: 0.3 })); rosca.position.copy(p).add(new THREE.Vector3(0, 0.105, 0)); grupo.add(rosca);
-      const vm = new THREE.MeshStandardMaterial({ color: 0x5f6a70, emissive: 0xffc46b, emissiveIntensity: 0, transparent: true, opacity: 0.4, roughness: 0.15 });
-      const bulbo = malha(new THREE.SphereGeometry(0.11, 24, 18), vm, false); bulbo.position.copy(p).add(new THREE.Vector3(0, 0.24, 0)); grupo.add(bulbo);
-      const fil = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 20), new THREE.MeshBasicMaterial({ color: 0x553311 })); fil.position.copy(bulbo.position); grupo.add(fil);
-      const luz = new THREE.PointLight(0xffc46b, 0, 2.5, 2); luz.position.copy(bulbo.position); grupo.add(luz);
+      // lâmpada A60 em soquete de porcelana E27, sobre base de baquelite
+      const base = malha(new THREE.CylinderGeometry(0.115, 0.135, 0.05, 36), mat(0x24282c, { roughness: 0.55 })); base.position.copy(p).add(new THREE.Vector3(0, 0.025, 0)); grupo.add(base);
+      const soq = malha(new THREE.CylinderGeometry(0.066, 0.078, 0.075, 32), mat(0xeee8da, { roughness: 0.35 })); soq.position.copy(p).add(new THREE.Vector3(0, 0.0875, 0)); grupo.add(soq);
+      const perfilR = []; for (let i = 0; i <= 12; i++) perfilR.push(new THREE.Vector2(0.05 + (i % 2 ? 0.005 : 0), i * 0.0062));
+      const rosca = malha(new THREE.LatheGeometry(perfilR, 32), metal(0xc9cdd1, 0.28)); rosca.position.copy(p).add(new THREE.Vector3(0, 0.125, 0)); grupo.add(rosca);
+      const perfilB = [[0.05, 0], [0.052, 0.02], [0.06, 0.045], [0.08, 0.075], [0.1, 0.105], [0.11, 0.135], [0.108, 0.16], [0.098, 0.185], [0.08, 0.207], [0.055, 0.224], [0.028, 0.233], [0.001, 0.236]].map(([r, y]) => new THREE.Vector2(r, y));
+      const vm = new THREE.MeshStandardMaterial({ color: 0x5f6a70, emissive: 0xffc46b, emissiveIntensity: 0, transparent: true, opacity: 0.4, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+      const bulbo = malha(new THREE.LatheGeometry(perfilB, 40), vm, false); bulbo.position.copy(p).add(new THREE.Vector3(0, 0.2, 0)); grupo.add(bulbo);
+      const centro = bulbo.position.clone().add(new THREE.Vector3(0, 0.13, 0));
+      const haste = malha(new THREE.CylinderGeometry(0.008, 0.016, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xdfe8ea, transparent: true, opacity: 0.5, roughness: 0.1 }), false); haste.position.copy(bulbo.position).add(new THREE.Vector3(0, 0.07, 0)); grupo.add(haste);
+      [-1, 1].forEach((s) => { const sup = malha(new THREE.CylinderGeometry(0.0015, 0.0015, 0.06, 6), metal(0x9aa0a6), false); sup.position.copy(centro).add(new THREE.Vector3(s * 0.025, -0.03, 0)); grupo.add(sup); });
+      const fil = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 24, Math.PI), new THREE.MeshBasicMaterial({ color: 0x553311 })); fil.position.copy(centro); grupo.add(fil);
+      const luz = new THREE.PointLight(0xffc46b, 0, 2.5, 2); luz.position.copy(centro); grupo.add(luz);
       const br = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho, color: 0xffd38a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-      br.scale.set(0.7, 0.7, 1); br.position.copy(bulbo.position); grupo.add(br);
-      lampadaObj = { vm, luz, br, fil, etiqueta: criarEtiqueta(bulbo.position.clone().add(new THREE.Vector3(0, 0.2, 0))) };
+      br.scale.set(0.7, 0.7, 1); br.position.copy(centro); grupo.add(br);
+      lampadaObj = { vm, luz, br, fil, etiqueta: criarEtiqueta(centro.clone().add(new THREE.Vector3(0, 0.2, 0))) };
       registrar({ t: "lampada", id: "cargaOff" }, bulbo, { raio: 17 }); // tocar na lâmpada = interruptor da carga
       fio(b.fios[0], p.clone().add(new THREE.Vector3(-0.08, 0.02, 0)), 0xc0392b);
       fio(b.fios[1], p.clone().add(new THREE.Vector3(0.08, 0.02, 0)), 0x222222);
     } else if (b.t === "motor") {
       const g2 = new THREE.Group(); g2.position.copy(p); grupo.add(g2);
-      const corpo = malha(new THREE.CylinderGeometry(0.17, 0.17, 0.4, 32), mat(0x6f7b83, { metalness: 0.6, roughness: 0.35 })); corpo.rotation.z = Math.PI / 2; corpo.position.y = 0.21; g2.add(corpo);
-      [-0.2, 0.2].forEach((x) => { const t2 = malha(new THREE.CylinderGeometry(0.175, 0.175, 0.03, 32), mat(0x2b2f33)); t2.rotation.z = Math.PI / 2; t2.position.set(x, 0.21, 0); g2.add(t2); });
-      const pe = malha(new THREE.BoxGeometry(0.36, 0.05, 0.26), mat(0x2b2f33)); pe.position.y = 0.025; g2.add(pe);
-      const eixoG = new THREE.Group(); eixoG.position.set(0.22, 0.21, 0); g2.add(eixoG);
-      const eixo = malha(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 12), mat(0xd0d4d7, { metalness: 0.9, roughness: 0.2 })); eixo.rotation.z = Math.PI / 2; eixo.position.x = 0.07; eixoG.add(eixo);
-      const disco = new THREE.Group(); disco.position.x = 0.15; eixoG.add(disco);
-      const dm = malha(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 36), mat(0xf2b705, { roughness: 0.4 })); dm.rotation.z = Math.PI / 2; disco.add(dm);
-      const faixa = malha(new THREE.BoxGeometry(0.03, 0.22, 0.04), mat(0x1b1b1b)); disco.add(faixa);
-      motorObj = { disco, ang: 0, etiqueta: criarEtiqueta(p.clone().add(new THREE.Vector3(0, 0.55, 0))) };
+      const peca = (geo, m, x, y, z, rz = 0, pai = g2) => { const k2 = malha(geo, m); k2.position.set(x, y, z); k2.rotation.z = rz; pai.add(k2); return k2; };
+      const deitadoX = (r, comp, m, x, y, z, seg = 32) => peca(new THREE.CylinderGeometry(r, r, comp, seg), m, x, y, z, Math.PI / 2);
+      const trifasico = b.fios.length === 3;
+      let yEixo, xEixo, topoFios;
+      if (trifasico) {
+        // motor de indução trifásico: carcaça aletada pintada, caixa de ligação, tampa do ventilador
+        yEixo = 0.2; xEixo = 0.23; topoFios = 0.43;
+        const tinta = mat(0x3f5f78, { roughness: 0.45, metalness: 0.2 });
+        deitadoX(0.15, 0.36, tinta, 0, yEixo, 0);
+        for (let i = 0; i < 20; i++) {
+          const a = i / 20 * Math.PI * 2, ale = malha(new THREE.BoxGeometry(0.34, 0.035, 0.012), tinta);
+          ale.position.set(0, yEixo + Math.sin(a) * 0.16, Math.cos(a) * 0.16); ale.rotation.x = Math.PI / 2 - a; g2.add(ale);
+        }
+        deitadoX(0.162, 0.03, tinta, 0.19, yEixo, 0);
+        deitadoX(0.158, 0.09, mat(0x34495a, { roughness: 0.5 }), -0.225, yEixo, 0);
+        deitadoX(0.13, 0.005, mat(0x101417), -0.272, yEixo, 0);
+        for (let i = 0; i < 4; i++) { const anel = malha(new THREE.TorusGeometry(0.035 + i * 0.03, 0.004, 6, 32), metal(0x5c6a74, 0.5)); anel.rotation.y = Math.PI / 2; anel.position.set(-0.274, yEixo, 0); g2.add(anel); }
+        peca(new THREE.BoxGeometry(0.3, 0.04, 0.07), tinta, 0, 0.02, 0.1); peca(new THREE.BoxGeometry(0.3, 0.04, 0.07), tinta, 0, 0.02, -0.1);
+        peca(new THREE.BoxGeometry(0.1, 0.06, 0.08), tinta, 0, 0.06, 0.1); peca(new THREE.BoxGeometry(0.1, 0.06, 0.08), tinta, 0, 0.06, -0.1);
+        peca(new THREE.BoxGeometry(0.12, 0.07, 0.12), tinta, -0.02, 0.37, 0);
+        peca(new THREE.BoxGeometry(0.13, 0.012, 0.13), mat(0x35505f, { roughness: 0.4 }), -0.02, 0.41, 0);
+        const placa = peca(new THREE.BoxGeometry(0.12, 0.06, 0.003), metal(0xc9ced2, 0.35), 0.02, yEixo, 0.182);
+        const txt = texturaRotulo("3~ 0,25 kW · 1720 rpm", 44, "#2b3238", 0.018); txt.rotation.set(0, 0, 0); txt.position.set(0.02, yEixo, 0.1838); g2.add(txt);
+        void placa;
+      } else {
+        // motorredutor CC (JGA25-370): motor prateado, caixa de redução dourada e suporte em L
+        yEixo = 0.15; xEixo = 0.235; topoFios = 0.16;
+        peca(new THREE.BoxGeometry(0.38, 0.015, 0.24), metal(0x5a6168, 0.45), 0, 0.0075, 0);
+        peca(new THREE.BoxGeometry(0.015, 0.26, 0.24), metal(0x5a6168, 0.45), 0.215, 0.13, 0);
+        deitadoX(0.115, 0.27, metal(0xc9ced2, 0.25), -0.04, yEixo, 0);
+        deitadoX(0.11, 0.035, mat(0x1b1d1f, { roughness: 0.5 }), -0.19, yEixo, 0);
+        [-1, 1].forEach((s) => peca(new THREE.BoxGeometry(0.012, 0.03, 0.022), metal(0xc87533, 0.3), -0.212, yEixo + s * 0.055, 0));
+        peca(new THREE.BoxGeometry(0.11, 0.23, 0.23), metal(0xc9a54a, 0.32), 0.15, yEixo, 0);
+        for (let i = 0; i < 4; i++) peca(new THREE.BoxGeometry(0.004, 0.235, 0.235), metal(0xa88a3a, 0.4), 0.105 + i * 0.03, yEixo, 0);
+        const etq = texturaRotulo("12 V · 100 rpm", 44, "#20262b", 0.02); etq.rotation.set(0, 0, 0); etq.position.set(-0.04, yEixo, 0.1155); g2.add(etq);
+      }
+      const eixoG = new THREE.Group(); eixoG.position.set(xEixo, yEixo, 0); g2.add(eixoG);
+      const eixo = malha(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 14), metal(0xd0d4d7, 0.18)); eixo.rotation.z = Math.PI / 2; eixo.position.x = 0.06; eixoG.add(eixo);
+      const disco = new THREE.Group(); disco.position.x = 0.12; eixoG.add(disco);
+      if (trifasico) {   // acoplamento/polia amarela com faixa preta
+        const dm = malha(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 40), mat(0xf2b705, { roughness: 0.4 })); dm.rotation.z = Math.PI / 2; disco.add(dm);
+        const cubo = malha(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 20), metal(0x9aa0a6, 0.3)); cubo.rotation.z = Math.PI / 2; disco.add(cubo);
+        const faixa = malha(new THREE.BoxGeometry(0.045, 0.19, 0.03), mat(0x1b1b1b)); disco.add(faixa);
+      } else {           // roda com pneu de borracha e cubo amarelo
+        const pneu = malha(new THREE.TorusGeometry(0.105, 0.03, 14, 40), mat(0x1a1a1a, { roughness: 0.85 })); pneu.rotation.y = Math.PI / 2; disco.add(pneu);
+        const aro = malha(new THREE.CylinderGeometry(0.085, 0.085, 0.045, 32), mat(0xf2b705, { roughness: 0.4 })); aro.rotation.z = Math.PI / 2; disco.add(aro);
+        for (let i = 0; i < 5; i++) { const furo = malha(new THREE.CylinderGeometry(0.016, 0.016, 0.05, 12), mat(0x1b1b1b)); const a = i / 5 * Math.PI * 2; furo.rotation.z = Math.PI / 2; furo.position.set(0, Math.cos(a) * 0.052, Math.sin(a) * 0.052); disco.add(furo); }
+      }
+      motorObj = { disco, ang: 0, etiqueta: criarEtiqueta(p.clone().add(new THREE.Vector3(0, 0.6, 0))) };
       const cores = [0x7a4a22, 0x222222, 0x8a8a8a];
-      b.fios.forEach((id, i) => fio(id, p.clone().add(new THREE.Vector3(-0.1 + i * 0.08, 0.36, 0.05)), b.fios.length === 3 ? cores[i] : (i ? 0x222222 : 0xc0392b)));
+      b.fios.forEach((id, i) => fio(id, trifasico ? p.clone().add(new THREE.Vector3(-0.06 + i * 0.04, topoFios, 0.0)) : p.clone().add(new THREE.Vector3(-0.22, yEixo + (i ? -0.055 : 0.055), 0)), trifasico ? cores[i] : (i ? 0x222222 : 0xc0392b)));
       if (b.ntc) {
-        const sonda = malha(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 10), mat(0x30363a)); sonda.rotation.x = Math.PI / 2; sonda.position.copy(p).add(new THREE.Vector3(0.05, 0.38, -0.05)); grupo.add(sonda);
+        const sonda = malha(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 10), mat(0x30363a)); sonda.rotation.x = Math.PI / 2; sonda.position.copy(p).add(new THREE.Vector3(0.09, yEixo + 0.155, -0.05)); grupo.add(sonda);
         b.ntc.forEach((id) => fio(id, sonda.position.clone(), 0xe8e8e8));
       }
     } else if (b.t === "fimcurso") {
@@ -1013,24 +1285,34 @@ function montar(tema) {
       const piv = new THREE.Group(); piv.position.copy(p).add(new THREE.Vector3(-0.08, 0.1, 0)); grupo.add(piv);
       const hast = malha(new THREE.BoxGeometry(0.2, 0.012, 0.04), mat(0xd0d4d7, { metalness: 0.9, roughness: 0.25 })); hast.position.x = 0.1; piv.add(hast);
       const rolete = malha(new THREE.CylinderGeometry(0.025, 0.025, 0.035, 16), mat(0x2b2f33)); rolete.rotation.x = Math.PI / 2; rolete.position.set(0.2, 0.02, 0); piv.add(rolete);
+      [-0.05, 0.05].forEach((x) => { const f2 = malha(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 14), metal(0xb9bec3, 0.3), false); f2.rotation.x = Math.PI / 2; f2.position.copy(p).add(new THREE.Vector3(x, 0.05, 0.051)); grupo.add(f2); });
+      [-0.06, 0, 0.06].forEach((x) => { const t3 = malha(new THREE.BoxGeometry(0.012, 0.03, 0.02), metal(0xc87533, 0.3)); t3.position.copy(p).add(new THREE.Vector3(x, -0.0, -0.06)); t3.position.y = 0.015; grupo.add(t3); });
+      const botaoFC = malha(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), mat(0xd94a3a)); botaoFC.position.copy(p).add(new THREE.Vector3(-0.03, 0.105, 0)); grupo.add(botaoFC);
       registrar({ t: "fimcurso", id: b.id }, corpo, { piv, raio: 16 });
       ancora["fimcurso:" + b.id] = { local: corpo.position.clone().add(new THREE.Vector3(0, 0.05, 0)), naTampa: false };
     } else if (b.t === "resfuga") {
-      const r = malha(new THREE.BoxGeometry(0.3, 0.07, 0.07), mat(0xe9e4d4, { roughness: 0.8 })); r.position.copy(p).add(new THREE.Vector3(0, 0.035, 0)); grupo.add(r);
+      const r = malha(new THREE.BoxGeometry(0.3, 0.07, 0.07), mat(0xe9e4d4, { roughness: 0.85 })); r.position.copy(p).add(new THREE.Vector3(0, 0.035, 0)); grupo.add(r);
+      [-1, 1].forEach((s) => { const t3 = malha(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 8), metal(0xbfc4c8, 0.3)); t3.rotation.z = Math.PI / 2; t3.position.copy(p).add(new THREE.Vector3(s * 0.175, 0.035, 0)); grupo.add(t3); });
+      const insc = texturaRotulo("FIO 5W", 44, "#3a3a3a", 0.03); insc.position.copy(p).add(new THREE.Vector3(0, 0.0705, 0)); grupo.add(insc);
       const fm = new THREE.MeshStandardMaterial({ color: 0xff4f3f, emissive: 0xff2a1a, emissiveIntensity: 0 });
       fio(b.fio, p.clone().add(new THREE.Vector3(-0.15, 0.035, 0)), 0x1e9e46, fm);
       const terra = malha(new THREE.BoxGeometry(0.12, 0.012, 0.12), mat(0x1e9e46)); terra.position.copy(p).add(new THREE.Vector3(0.3, 0.006, 0)); grupo.add(terra);
       fugaObj = { fm };
     } else if (b.t === "bobina") {
       for (let i = 0; i < 6; i++) { const t2 = malha(new THREE.TorusGeometry(0.1, 0.022, 10, 28), mat(0xb87333, { metalness: 0.7, roughness: 0.35 })); t2.rotation.y = Math.PI / 2; t2.position.copy(p).add(new THREE.Vector3(-0.12 + i * 0.048, 0.13, 0)); grupo.add(t2); }
-      const nucleo = malha(new THREE.BoxGeometry(0.36, 0.06, 0.06), mat(0x4a4f53)); nucleo.position.copy(p).add(new THREE.Vector3(0, 0.13, 0)); grupo.add(nucleo);
+      const nucleo = malha(new THREE.BoxGeometry(0.36, 0.06, 0.06), metal(0x4a4f53, 0.5)); nucleo.position.copy(p).add(new THREE.Vector3(0, 0.13, 0)); grupo.add(nucleo);
+      [-0.155, 0.155].forEach((x) => { const fl = malha(new THREE.BoxGeometry(0.012, 0.27, 0.27), mat(0x1b1d1f, { roughness: 0.6 })); fl.position.copy(p).add(new THREE.Vector3(x, 0.135, 0)); grupo.add(fl); });
+      [-0.18, 0.18].forEach((x) => { const ch = malha(new THREE.BoxGeometry(0.03, 0.27, 0.24), metal(0x5a6168, 0.45)); ch.position.copy(p).add(new THREE.Vector3(x, 0.135, 0)); grupo.add(ch); });
       fio(b.fios[0], p.clone().add(new THREE.Vector3(-0.18, 0.13, 0)), 0xc0392b); fio(b.fios[1], p.clone().add(new THREE.Vector3(0.18, 0.13, 0)), 0x222222);
     } else if (b.t === "capacitores") {
       for (let i = 0; i < 3; i++) {
         const q = p.clone().add(new THREE.Vector3(-0.32 + i * 0.32, 0, 0));
         const cm2 = new THREE.MeshStandardMaterial({ color: 0x2f5fbf, emissive: 0x5aa9ff, emissiveIntensity: 0, roughness: 0.45 });
         const cil = malha(new THREE.CylinderGeometry(0.09, 0.09, 0.26, 28), cm2); cil.position.copy(q).add(new THREE.Vector3(0, 0.13, 0)); grupo.add(cil);
-        const tampa = malha(new THREE.CylinderGeometry(0.092, 0.092, 0.02, 28), mat(0xc0c4c8, { metalness: 0.8, roughness: 0.3 })); tampa.position.copy(q).add(new THREE.Vector3(0, 0.27, 0)); grupo.add(tampa);
+        const tampa = malha(new THREE.CylinderGeometry(0.092, 0.092, 0.02, 28), metal(0xc0c4c8, 0.3)); tampa.position.copy(q).add(new THREE.Vector3(0, 0.27, 0)); grupo.add(tampa);
+        const topoP = malha(new THREE.CylinderGeometry(0.07, 0.075, 0.025, 28), mat(0x3a3f44, { roughness: 0.6 })); topoP.position.copy(q).add(new THREE.Vector3(0, 0.2925, 0)); grupo.add(topoP);
+        [-0.03, 0.03].forEach((x) => { const fa = malha(new THREE.BoxGeometry(0.012, 0.035, 0.03), metal(0xd0d4d8, 0.25)); fa.position.copy(q).add(new THREE.Vector3(x, 0.32, 0)); grupo.add(fa); });
+        const etq = texturaRotulo("CAPACITOR CA", 44, "#eef4ff", 0.026); etq.rotation.set(0, 0, 0); etq.position.copy(q).add(new THREE.Vector3(0, 0.15, 0.0905)); grupo.add(etq);
         const anel = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.135, 36), new THREE.MeshBasicMaterial({ color: 0x5aa9ff, transparent: true, opacity: 0, depthWrite: false })); anel.rotation.x = -Math.PI / 2; anel.position.copy(q).add(new THREE.Vector3(0, 0.003, 0)); grupo.add(anel);
         const r2 = texturaRotulo(`C${i + 1} · K${i + 1}`); r2.position.copy(q).add(new THREE.Vector3(0, 0.003, 0.2)); grupo.add(r2);
         capsObj.push({ cm2, anel });
@@ -1270,7 +1552,7 @@ if (temGL) {
   canvas.addEventListener("pointerup", fim); canvas.addEventListener("pointercancel", fim);
 
   controles = new THREE.OrbitControls(camera, canvas);
-  Object.assign(controles, { enableDamping: true, dampingFactor: 0.08, minDistance: 1.2, maxDistance: 7, maxPolarAngle: Math.PI * 0.47, enablePan: true, screenSpacePanning: true });
+  Object.assign(controles, { enableDamping: true, dampingFactor: 0.08, minDistance: 0.35, maxDistance: 7, maxPolarAngle: Math.PI * 0.47, enablePan: true, screenSpacePanning: true });
   controles.addEventListener("start", () => { $("dica").style.opacity = "0"; });
   $("btn-camera").addEventListener("click", enquadrar);
   $("btn-logica").addEventListener("click", () => $("sec-logica").scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -1280,9 +1562,9 @@ if (temGL) {
     tampaAlvo.y = aberto ? 0.42 : 0; tampaAlvo.z = aberto ? -(D * MM + 0.12) : 0;
     // enquadra já com a tampa na posição final
     const antes = tampaG.position.clone();
-    tampaG.position.set(tampaAlvo.x, tampaAlvo.y, tampaAlvo.z); grupo.updateMatrixWorld(true);
-    enquadrar();
-    tampaG.position.copy(antes);
+    tampaG.position.set(tampaAlvo.x, tampaAlvo.y, tampaAlvo.z); fiosDin.forEach(construirFio); grupo.updateMatrixWorld(true);
+    enquadrar();   // fios já na posição final, senão o enquadramento sai afastado demais
+    tampaG.position.copy(antes); fiosDin.forEach(construirFio);
     $("btn-abrir").setAttribute("aria-pressed", String(aberto));
     $("btn-abrir").textContent = aberto ? "Fechar caixa" : "Abrir caixa";
     registrarLog(aberto ? "Caixa aberta: os fios acendem quando o sinal do pino está ativo" : "Caixa fechada", "info");
